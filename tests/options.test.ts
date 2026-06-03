@@ -1,0 +1,390 @@
+import { describe, expect, it } from "vitest";
+import { parseCliArgs } from "../src/cli/options.js";
+
+describe("CLI option parsing", () => {
+  it("parses note set as live execution unless dry-run is present", () => {
+    expect(parseCliArgs(["note", "set", "hello", "--browser", "dia"])).toEqual({
+      kind: "note-set",
+      options: {
+        text: "hello",
+        dryRun: false,
+        browser: "dia",
+        resolveWebTokens: false,
+      },
+    });
+  });
+
+  it("parses explicit dry-run and token overrides", () => {
+    expect(
+      parseCliArgs([
+        "note",
+        "set",
+        "hello",
+        "--dry-run",
+        "--actor-id",
+        "12345",
+        "--lsd",
+        "fake-lsd",
+        "--fb-dtsg",
+        "fake-dtsg",
+        "--jazoest",
+        "fake-jazoest",
+      ]),
+    ).toEqual({
+      kind: "note-set",
+      options: {
+        text: "hello",
+        dryRun: true,
+        actorId: "12345",
+        lsd: "fake-lsd",
+        fbDtsg: "fake-dtsg",
+        jazoest: "fake-jazoest",
+        resolveWebTokens: false,
+      },
+    });
+  });
+
+  it("rejects unsupported browsers", () => {
+    expect(() =>
+      parseCliArgs(["note", "set", "hello", "--browser", "opera"]),
+    ).toThrow("--browser must be one of");
+  });
+
+  it("parses setup with empty options", () => {
+    expect(parseCliArgs(["setup"])).toEqual({
+      kind: "setup",
+      options: {},
+    });
+  });
+
+  it("parses setup with browser, profile, and bridge path", () => {
+    expect(
+      parseCliArgs([
+        "setup",
+        "--browser",
+        "chrome",
+        "--profile",
+        "Default",
+        "--bridge-path",
+        "/tmp/bridge",
+      ]),
+    ).toEqual({
+      kind: "setup",
+      options: {
+        browser: "chrome",
+        profile: "Default",
+        bridgePath: "/tmp/bridge",
+      },
+    });
+  });
+
+  it("parses setup help entrypoints", () => {
+    expect(parseCliArgs(["help", "setup"])).toEqual({
+      kind: "help",
+      topic: "setup",
+    });
+    expect(parseCliArgs(["setup", "--help"])).toEqual({
+      kind: "help",
+      topic: "setup",
+    });
+  });
+
+  it("rejects extra help positionals with command-generic guidance", () => {
+    expect(() => parseCliArgs(["help", "setup", "extra"])).toThrow(
+      "Expected command shape: gram help [command].",
+    );
+  });
+
+  it("rejects unsupported setup browsers", () => {
+    expect(() => parseCliArgs(["setup", "--browser", "opera"])).toThrow(
+      "--browser must be one of",
+    );
+  });
+
+  it("rejects setup positionals", () => {
+    expect(() => parseCliArgs(["setup", "extra"])).toThrow(
+      "Expected command shape: gram setup [options].",
+    );
+  });
+
+  it("rejects unknown commands with setup guidance", () => {
+    expect(() => parseCliArgs(["unknown"])).toThrow("gram setup");
+  });
+
+  it("parses whoami with browser cookie options", () => {
+    expect(parseCliArgs(["whoami", "--browser", "dia"])).toEqual({
+      kind: "whoami",
+      options: { browser: "dia" },
+    });
+  });
+
+  it("parses whoami with manual cookie options", () => {
+    expect(
+      parseCliArgs([
+        "whoami",
+        "--cookie-header",
+        "sessionid=fake-session",
+        "--user-agent",
+        "fake-agent",
+      ]),
+    ).toEqual({
+      kind: "whoami",
+      options: {
+        cookieHeader: "sessionid=fake-session",
+        userAgent: "fake-agent",
+      },
+    });
+  });
+
+  it("parses command-specific whoami help", () => {
+    expect(parseCliArgs(["help", "whoami"])).toEqual({
+      kind: "help",
+      topic: "whoami",
+    });
+    expect(parseCliArgs(["whoami", "--help"])).toEqual({
+      kind: "help",
+      topic: "whoami",
+    });
+  });
+
+  it("rejects extra whoami positionals", () => {
+    expect(() => parseCliArgs(["whoami", "extra"])).toThrow(
+      "gram whoami [options]",
+    );
+  });
+
+  it("parses following with default and explicit limits", () => {
+    expect(parseCliArgs(["following"])).toEqual({
+      kind: "following",
+      options: { limit: 20 },
+    });
+    expect(parseCliArgs(["following", "-n", "20"])).toEqual({
+      kind: "following",
+      options: { limit: 20 },
+    });
+    expect(parseCliArgs(["following", "--limit", "10"])).toEqual({
+      kind: "following",
+      options: { limit: 10 },
+    });
+  });
+
+  it("parses following with target user and cookie options", () => {
+    expect(
+      parseCliArgs([
+        "following",
+        "--user",
+        "luisurrutiaf",
+        "-n",
+        "10",
+        "--cookie-header",
+        "sessionid=fake-session",
+        "--user-agent",
+        "fake-agent",
+      ]),
+    ).toEqual({
+      kind: "following",
+      options: {
+        user: "luisurrutiaf",
+        limit: 10,
+        cookieHeader: "sessionid=fake-session",
+        userAgent: "fake-agent",
+      },
+    });
+  });
+
+  it("parses followers with default and explicit limits", () => {
+    expect(parseCliArgs(["followers"])).toEqual({
+      kind: "followers",
+      options: { limit: 20 },
+    });
+    expect(parseCliArgs(["followers", "-n", "20"])).toEqual({
+      kind: "followers",
+      options: { limit: 20 },
+    });
+    expect(
+      parseCliArgs(["followers", "--user", "12345678", "--limit", "10"]),
+    ).toEqual({
+      kind: "followers",
+      options: { user: "12345678", limit: 10 },
+    });
+  });
+
+  it("parses command-specific relationship help", () => {
+    expect(parseCliArgs(["help", "following"])).toEqual({
+      kind: "help",
+      topic: "following",
+    });
+    expect(parseCliArgs(["following", "--help"])).toEqual({
+      kind: "help",
+      topic: "following",
+    });
+    expect(parseCliArgs(["help", "followers"])).toEqual({
+      kind: "help",
+      topic: "followers",
+    });
+    expect(parseCliArgs(["followers", "--help"])).toEqual({
+      kind: "help",
+      topic: "followers",
+    });
+  });
+
+  it("rejects invalid relationship limits", () => {
+    for (const limit of ["abc", "1.5", "0", "-1", "101"]) {
+      expect(() => parseCliArgs(["following", "--limit", limit])).toThrow(
+        "--limit must be an integer from 1 to 100.",
+      );
+      expect(() => parseCliArgs(["followers", "-n", limit])).toThrow(
+        "--limit must be an integer from 1 to 100.",
+      );
+    }
+  });
+
+  it("rejects extra relationship positionals", () => {
+    expect(() => parseCliArgs(["following", "extra"])).toThrow(
+      "gram following [options]",
+    );
+    expect(() => parseCliArgs(["followers", "extra"])).toThrow(
+      "gram followers [options]",
+    );
+  });
+
+  it("parses profile bio set with yes and cookie options", () => {
+    expect(
+      parseCliArgs([
+        "profile",
+        "bio",
+        "set",
+        "new bio",
+        "--yes",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+        "--user-agent",
+        "fake-agent",
+      ]),
+    ).toEqual({
+      kind: "profile-bio-set",
+      options: {
+        text: "new bio",
+        yes: true,
+        cookieHeader: "sessionid=fake-session; csrftoken=fake-csrf",
+        userAgent: "fake-agent",
+      },
+    });
+  });
+
+  it("rejects profile bio set unless it has exactly one non-empty text and yes", () => {
+    expect(() => parseCliArgs(["profile", "bio", "set", "new bio"])).toThrow(
+      "Profile bio update requires --yes.",
+    );
+    expect(() => parseCliArgs(["profile", "bio", "set", "", "--yes"])).toThrow(
+      "Profile bio text cannot be empty.",
+    );
+    expect(() =>
+      parseCliArgs(["profile", "bio", "set", "one", "two", "--yes"]),
+    ).toThrow("Provide exactly one profile bio text argument.");
+  });
+
+  it("parses blocked mutations with yes and cookie options", () => {
+    expect(
+      parseCliArgs([
+        "blocked",
+        "block",
+        "12345",
+        "--yes",
+        "--browser",
+        "dia",
+        "--profile",
+        "Default",
+      ]),
+    ).toEqual({
+      kind: "blocked-block",
+      options: {
+        target: "12345",
+        yes: true,
+        browser: "dia",
+        profile: "Default",
+      },
+    });
+
+    expect(
+      parseCliArgs([
+        "blocked",
+        "unblock",
+        "12345",
+        "--yes",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).toEqual({
+      kind: "blocked-unblock",
+      options: {
+        target: "12345",
+        yes: true,
+        cookieHeader: "sessionid=fake-session; csrftoken=fake-csrf",
+      },
+    });
+
+    expect(parseCliArgs(["blocked", "block", "loredetaz", "--yes"])).toEqual({
+      kind: "blocked-block",
+      options: {
+        target: "loredetaz",
+        yes: true,
+      },
+    });
+
+    expect(parseCliArgs(["blocked", "unblock", "@loredetaz", "--yes"])).toEqual(
+      {
+        kind: "blocked-unblock",
+        options: {
+          target: "@loredetaz",
+          yes: true,
+        },
+      },
+    );
+  });
+
+  it("rejects blocked mutations without yes or exactly one target", () => {
+    expect(() => parseCliArgs(["blocked", "block", "12345"])).toThrow(
+      "Blocked user mutations require --yes.",
+    );
+    expect(() => parseCliArgs(["blocked", "block", "--yes"])).toThrow(
+      "Provide exactly one blocked user id or handle argument.",
+    );
+    expect(() =>
+      parseCliArgs(["blocked", "unblock", "alice", "bob", "--yes"]),
+    ).toThrow("Provide exactly one blocked user id or handle argument.");
+  });
+
+  it("parses blocked list without confirmation and rejects extra targets", () => {
+    expect(
+      parseCliArgs([
+        "blocked",
+        "list",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+        "--user-agent",
+        "fake-agent",
+      ]),
+    ).toEqual({
+      kind: "blocked-list",
+      options: {
+        cookieHeader: "sessionid=fake-session; csrftoken=fake-csrf",
+        userAgent: "fake-agent",
+      },
+    });
+    expect(() => parseCliArgs(["blocked", "list", "12345"])).toThrow(
+      "Expected command shape: gram blocked list [options].",
+    );
+  });
+
+  it("parses profile and blocked help topics", () => {
+    expect(parseCliArgs(["help", "profile"])).toEqual({
+      kind: "help",
+      topic: "profile",
+    });
+    expect(parseCliArgs(["help", "blocked"])).toEqual({
+      kind: "help",
+      topic: "blocked",
+    });
+  });
+});

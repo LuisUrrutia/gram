@@ -1,0 +1,4 @@
+.omo/
+dist/
+node_modules/
+swift/DiaCookieBridge/.build/

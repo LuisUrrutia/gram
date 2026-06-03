@@ -1,0 +1,546 @@
+import { parseArgs } from "node:util";
+import type { SupportedBrowser } from "../lib/cookies/types.js";
+
+export type NoteSetOptions = {
+  text: string;
+  dryRun: boolean;
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  actorId?: string;
+  docId?: string;
+  lsd?: string;
+  fbDtsg?: string;
+  jazoest?: string;
+  resolveWebTokens: boolean;
+  userAgent?: string;
+  bridgePath?: string;
+};
+
+export type SetupOptions = {
+  browser?: SupportedBrowser;
+  profile?: string;
+  bridgePath?: string;
+};
+
+export type WhoamiOptions = {
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+  bridgePath?: string;
+};
+
+export type RelationshipListOptions = {
+  user?: string;
+  limit: number;
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+  bridgePath?: string;
+};
+
+export type ProfileBioSetOptions = {
+  text: string;
+  yes: boolean;
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+  bridgePath?: string;
+};
+
+export type BlockedMutationOptions = {
+  target: string;
+  yes: boolean;
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+  bridgePath?: string;
+};
+
+export type BlockedListOptions = {
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+  bridgePath?: string;
+};
+
+export type HelpTopic =
+  | "note"
+  | "whoami"
+  | "setup"
+  | "following"
+  | "followers"
+  | "profile"
+  | "blocked";
+
+export type ParsedCommand =
+  | { kind: "help"; topic?: HelpTopic }
+  | { kind: "whoami"; options: WhoamiOptions }
+  | { kind: "following"; options: RelationshipListOptions }
+  | { kind: "followers"; options: RelationshipListOptions }
+  | { kind: "profile-bio-set"; options: ProfileBioSetOptions }
+  | { kind: "blocked-list"; options: BlockedListOptions }
+  | { kind: "blocked-block"; options: BlockedMutationOptions }
+  | { kind: "blocked-unblock"; options: BlockedMutationOptions }
+  | { kind: "note-set"; options: NoteSetOptions }
+  | { kind: "setup"; options: SetupOptions };
+
+const SUPPORTED_BROWSERS = new Set<SupportedBrowser>([
+  "dia",
+  "chrome",
+  "arc",
+  "brave",
+  "safari",
+  "firefox",
+]);
+
+export function parseCliArgs(argv: string[]): ParsedCommand {
+  if (argv.length === 0) {
+    return { kind: "help" };
+  }
+
+  const [resource, action, ...rest] = argv;
+  if (resource === "help") {
+    return parseHelpCommand(action, rest);
+  }
+
+  if (resource === "whoami") {
+    return parseWhoamiCommand([action, ...rest].filter(isDefined));
+  }
+
+  if (resource === "setup") {
+    return parseSetupCommand([action, ...rest].filter(isDefined));
+  }
+
+  if (resource === "following" || resource === "followers") {
+    return parseRelationshipCommand(
+      resource,
+      [action, ...rest].filter(isDefined),
+    );
+  }
+
+  if (resource === "profile") {
+    return parseProfileCommand(action, rest);
+  }
+
+  if (resource === "blocked") {
+    return parseBlockedCommand(action, rest);
+  }
+
+  if (argv.includes("--help") || argv.includes("-h")) {
+    return resource === "note"
+      ? { kind: "help", topic: "note" }
+      : { kind: "help" };
+  }
+
+  if (resource !== "note" || action !== "set") {
+    throw new Error(
+      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
+    );
+  }
+
+  return parseNoteSetCommand(rest);
+}
+
+function parseNoteSetCommand(args: string[]): ParsedCommand {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      "dry-run": { type: "boolean", default: false },
+      browser: { type: "string" },
+      profile: { type: "string" },
+      "cookie-header": { type: "string" },
+      "actor-id": { type: "string" },
+      "doc-id": { type: "string" },
+      lsd: { type: "string" },
+      "fb-dtsg": { type: "string" },
+      jazoest: { type: "string" },
+      "resolve-web-tokens": { type: "boolean", default: false },
+      "user-agent": { type: "string" },
+      "bridge-path": { type: "string" },
+    },
+  });
+
+  if (positionals.length !== 1) {
+    throw new Error("Provide exactly one note text argument.");
+  }
+
+  const browser =
+    values.browser === undefined ? undefined : parseBrowser(values.browser);
+  const text = positionals[0];
+  if (text === undefined || text.length === 0) {
+    throw new Error("Note text cannot be empty.");
+  }
+
+  return {
+    kind: "note-set",
+    options: {
+      text,
+      dryRun: values["dry-run"] ?? false,
+      resolveWebTokens: values["resolve-web-tokens"] ?? false,
+      ...(browser === undefined ? {} : { browser }),
+      ...(values.profile === undefined ? {} : { profile: values.profile }),
+      ...(values["cookie-header"] === undefined
+        ? {}
+        : { cookieHeader: values["cookie-header"] }),
+      ...(values["actor-id"] === undefined
+        ? {}
+        : { actorId: values["actor-id"] }),
+      ...(values["doc-id"] === undefined ? {} : { docId: values["doc-id"] }),
+      ...(values.lsd === undefined ? {} : { lsd: values.lsd }),
+      ...(values["fb-dtsg"] === undefined ? {} : { fbDtsg: values["fb-dtsg"] }),
+      ...(values.jazoest === undefined ? {} : { jazoest: values.jazoest }),
+      ...(values["user-agent"] === undefined
+        ? {}
+        : { userAgent: values["user-agent"] }),
+      ...(values["bridge-path"] === undefined
+        ? {}
+        : { bridgePath: values["bridge-path"] }),
+    },
+  };
+}
+
+function parseProfileCommand(
+  action: string | undefined,
+  rest: string[],
+): ParsedCommand {
+  const args = [action, ...rest].filter(isDefined);
+  if (args.includes("--help") || args.includes("-h")) {
+    return { kind: "help", topic: "profile" };
+  }
+  if (action !== "bio" || rest[0] !== "set") {
+    throw new Error(
+      "Expected command shape: gram profile bio set <text> --yes.",
+    );
+  }
+
+  const { values, positionals } = parseArgs({
+    args: rest.slice(1),
+    allowPositionals: true,
+    options: commonMutationOptions(),
+  });
+
+  if (values.yes !== true) {
+    throw new Error("Profile bio update requires --yes.");
+  }
+  if (positionals.length !== 1) {
+    throw new Error("Provide exactly one profile bio text argument.");
+  }
+
+  const text = positionals[0];
+  if (text === undefined || text.trim().length === 0) {
+    throw new Error("Profile bio text cannot be empty.");
+  }
+
+  return {
+    kind: "profile-bio-set",
+    options: {
+      text,
+      yes: true,
+      ...parseCookieLikeOptions(values),
+    },
+  };
+}
+
+function parseBlockedCommand(
+  action: string | undefined,
+  rest: string[],
+): ParsedCommand {
+  const args = [action, ...rest].filter(isDefined);
+  if (args.includes("--help") || args.includes("-h")) {
+    return { kind: "help", topic: "blocked" };
+  }
+  if (action === "list") {
+    const { values, positionals } = parseArgs({
+      args: rest,
+      allowPositionals: true,
+      options: commonCookieOptions(),
+    });
+
+    if (positionals.length > 0) {
+      throw new Error("Expected command shape: gram blocked list [options].");
+    }
+
+    return {
+      kind: "blocked-list",
+      options: parseCookieLikeOptions(values),
+    };
+  }
+  if (action !== "block" && action !== "unblock") {
+    throw new Error(
+      "Expected command shape: gram blocked list, gram blocked block <id|handle> --yes, or gram blocked unblock <id|handle> --yes.",
+    );
+  }
+
+  const { values, positionals } = parseArgs({
+    args: rest,
+    allowPositionals: true,
+    options: commonMutationOptions(),
+  });
+
+  if (values.yes !== true) {
+    throw new Error("Blocked user mutations require --yes.");
+  }
+  if (positionals.length !== 1) {
+    throw new Error("Provide exactly one blocked user id or handle argument.");
+  }
+
+  const target = positionals[0];
+  if (target === undefined || target.trim().length === 0) {
+    throw new Error("Blocked user target must be a user id or handle.");
+  }
+
+  return {
+    kind: action === "block" ? "blocked-block" : "blocked-unblock",
+    options: {
+      target,
+      yes: true,
+      ...parseCookieLikeOptions(values),
+    },
+  };
+}
+
+function parseHelpCommand(
+  topic: string | undefined,
+  rest: string[],
+): ParsedCommand {
+  if (rest.length > 0) {
+    throw new Error("Expected command shape: gram help [command].");
+  }
+  if (topic === undefined) {
+    return { kind: "help" };
+  }
+  if (
+    topic === "whoami" ||
+    topic === "note" ||
+    topic === "following" ||
+    topic === "followers" ||
+    topic === "profile" ||
+    topic === "blocked"
+  ) {
+    return { kind: "help", topic };
+  }
+  if (topic === "setup") {
+    return { kind: "help", topic };
+  }
+  throw new Error(`Unknown help topic: ${topic}.`);
+}
+
+function parseRelationshipCommand(
+  kind: "following" | "followers",
+  args: string[],
+): ParsedCommand {
+  if (args.includes("--help") || args.includes("-h")) {
+    return { kind: "help", topic: kind };
+  }
+
+  prevalidateRelationshipLimit(args);
+
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      user: { type: "string" },
+      limit: { type: "string", short: "n", default: "20" },
+      browser: { type: "string" },
+      profile: { type: "string" },
+      "cookie-header": { type: "string" },
+      "user-agent": { type: "string" },
+      "bridge-path": { type: "string" },
+    },
+  });
+
+  if (positionals.length > 0) {
+    throw new Error(`Expected command shape: gram ${kind} [options].`);
+  }
+
+  const limit = parseRelationshipLimit(values.limit);
+  const browser =
+    values.browser === undefined ? undefined : parseBrowser(values.browser);
+
+  return {
+    kind,
+    options: {
+      limit,
+      ...(values.user === undefined ? {} : { user: values.user }),
+      ...(browser === undefined ? {} : { browser }),
+      ...(values.profile === undefined ? {} : { profile: values.profile }),
+      ...(values["cookie-header"] === undefined
+        ? {}
+        : { cookieHeader: values["cookie-header"] }),
+      ...(values["user-agent"] === undefined
+        ? {}
+        : { userAgent: values["user-agent"] }),
+      ...(values["bridge-path"] === undefined
+        ? {}
+        : { bridgePath: values["bridge-path"] }),
+    },
+  };
+}
+
+function parseWhoamiCommand(args: string[]): ParsedCommand {
+  if (args.includes("--help") || args.includes("-h")) {
+    return { kind: "help", topic: "whoami" };
+  }
+
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      browser: { type: "string" },
+      profile: { type: "string" },
+      "cookie-header": { type: "string" },
+      "user-agent": { type: "string" },
+      "bridge-path": { type: "string" },
+    },
+  });
+
+  if (positionals.length > 0) {
+    throw new Error("Expected command shape: gram whoami [options].");
+  }
+
+  const browser =
+    values.browser === undefined ? undefined : parseBrowser(values.browser);
+
+  return {
+    kind: "whoami",
+    options: {
+      ...(browser === undefined ? {} : { browser }),
+      ...(values.profile === undefined ? {} : { profile: values.profile }),
+      ...(values["cookie-header"] === undefined
+        ? {}
+        : { cookieHeader: values["cookie-header"] }),
+      ...(values["user-agent"] === undefined
+        ? {}
+        : { userAgent: values["user-agent"] }),
+      ...(values["bridge-path"] === undefined
+        ? {}
+        : { bridgePath: values["bridge-path"] }),
+    },
+  };
+}
+
+function parseSetupCommand(args: string[]): ParsedCommand {
+  if (args.includes("--help") || args.includes("-h")) {
+    return { kind: "help", topic: "setup" };
+  }
+
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      browser: { type: "string" },
+      profile: { type: "string" },
+      "bridge-path": { type: "string" },
+    },
+  });
+
+  if (positionals.length > 0) {
+    throw new Error("Expected command shape: gram setup [options].");
+  }
+
+  const browser =
+    values.browser === undefined ? undefined : parseBrowser(values.browser);
+
+  return {
+    kind: "setup",
+    options: {
+      ...(browser === undefined ? {} : { browser }),
+      ...(values.profile === undefined ? {} : { profile: values.profile }),
+      ...(values["bridge-path"] === undefined
+        ? {}
+        : { bridgePath: values["bridge-path"] }),
+    },
+  };
+}
+
+function commonMutationOptions() {
+  return {
+    yes: { type: "boolean", default: false },
+    ...commonCookieOptions(),
+  } as const;
+}
+
+function commonCookieOptions() {
+  return {
+    browser: { type: "string" },
+    profile: { type: "string" },
+    "cookie-header": { type: "string" },
+    "user-agent": { type: "string" },
+    "bridge-path": { type: "string" },
+  } as const;
+}
+
+type CookieLikeValues = {
+  browser?: string | undefined;
+  profile?: string | undefined;
+  "cookie-header"?: string | undefined;
+  "user-agent"?: string | undefined;
+  "bridge-path"?: string | undefined;
+};
+
+function parseCookieLikeOptions(values: CookieLikeValues): {
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+  bridgePath?: string;
+} {
+  const browser =
+    values.browser === undefined ? undefined : parseBrowser(values.browser);
+  return {
+    ...(browser === undefined ? {} : { browser }),
+    ...(values.profile === undefined ? {} : { profile: values.profile }),
+    ...(values["cookie-header"] === undefined
+      ? {}
+      : { cookieHeader: values["cookie-header"] }),
+    ...(values["user-agent"] === undefined
+      ? {}
+      : { userAgent: values["user-agent"] }),
+    ...(values["bridge-path"] === undefined
+      ? {}
+      : { bridgePath: values["bridge-path"] }),
+  };
+}
+
+function isDefined(value: string | undefined): value is string {
+  return value !== undefined;
+}
+
+function parseRelationshipLimit(value: string | undefined): number {
+  if (value === undefined || !/^\d+$/.test(value)) {
+    throw new Error("--limit must be an integer from 1 to 100.");
+  }
+  const limit = Number(value);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error("--limit must be an integer from 1 to 100.");
+  }
+  return limit;
+}
+
+function prevalidateRelationshipLimit(args: string[]): void {
+  for (let index = 0; index < args.length; index += 1) {
+    const value = args[index];
+    if (value === "--limit" || value === "-n") {
+      parseRelationshipLimit(args[index + 1]);
+    }
+    if (value?.startsWith("--limit=")) {
+      parseRelationshipLimit(value.slice("--limit=".length));
+    }
+  }
+}
+
+function parseBrowser(value: string): SupportedBrowser {
+  if (SUPPORTED_BROWSERS.has(value as SupportedBrowser)) {
+    return value as SupportedBrowser;
+  }
+  throw new Error(
+    "--browser must be one of: dia, chrome, arc, brave, safari, firefox.",
+  );
+}
