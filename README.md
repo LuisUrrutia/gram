@@ -1,301 +1,245 @@
-# gram
+# Gram
 
-TypeScript ESM CLI for inspecting the logged-in Instagram account, listing relationships and blocked accounts, and confirmed private-web mutations such as Notes, profile bio updates, and user-id or handle block/unblock actions.
+Gram is a TypeScript ESM CLI for working with the Instagram account you are already logged into. It can show account details, list relationships, read the home timeline, manage blocked accounts, set a Note, and update the profile bio.
 
-## Safety model
+The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>=22`. When built, linked, or installed from this repo, it exposes the `gram` bin from `dist/index.js`.
 
-`gram note set <text>` sends the live Instagram Note mutation by default. Treat it as a mutating command: if valid credentials and tokens are available, it updates the active Instagram Note.
+## What it does
 
-Use `--dry-run` to preview without network mutation. Dry-run does not fetch Instagram home HTML or resolve web tokens, even when `--resolve-web-tokens` is present. Dry-run output is intentionally short: it says no Instagram Note was sent, shows the note text that would be sent, and reminds you to run without `--dry-run` to send it.
+- Reads the logged-in account with `whoami`.
+- Lists following and followers for the current account or a target user.
+- Prints safe fields from the logged-in home timeline.
+- Lists blocked accounts for the logged-in user.
+- Sets an Instagram Note, with `--dry-run` available for previews.
+- Updates the profile bio, blocks users, and unblocks users only after `--yes` confirmation.
+- Loads cookies from Dia, Chrome, Arc, Brave, Safari, Firefox, a manual Cookie header, an environment variable, or saved config.
 
-The CLI does not print raw cookie headers, session ids, CSRF tokens, LSD tokens, `fb_dtsg`, `jazoest`, endpoint, method, doc id, friendly name, actor source, cookie source, cookie names, token names, redacted headers, or response JSON in dry-run output. Dry-run intentionally prints the note body so you can verify the text before sending.
+## Install and build
 
-`gram whoami` uses non-mutating Instagram GET requests. It prints only account identity fields and never prints raw cookies, token values, email, phone number, or profile image URLs.
-
-`gram following` and `gram followers` are read-only commands that use non-mutating Instagram GET requests. They print concise relationship lists with only safe identity fields: username, display name, user id, private/verified markers, and safe profile follower/following counts when relationship details are unavailable. They never print raw cookies, session ids, CSRF tokens, email, phone number, profile image URLs, or response JSON.
-
-`gram profile bio set <text> --yes`, `gram blocked block <id|handle> --yes`, and `gram blocked unblock <id|handle> --yes` are mutating private-web commands. They require cookies containing `sessionid` and `csrftoken`, require explicit `--yes`, and should not be live-validated casually. Their success output never prints raw cookies, CSRF tokens, response JSON, email, phone number, profile image URLs, or the new bio text.
-
-`gram blocked list` is read-only, but it still requires authenticated cookies containing `sessionid` and `csrftoken`. It fetches the blocked-accounts page, parses public bootstrap data, computes Meta-style async params and Haste bitmaps in Node, posts the Bloks settings request, follows the embedded reloader, and prints only safe identity fields. It never prints raw cookies, CSRF tokens, raw Bloks response JSON, email, phone number, or profile image URLs. GraphQL block/unblock is out of scope; Gram uses the simpler web friendship POST endpoints after resolving handles to numeric user ids.
-
-## Usage
+This repo is private. Install and run it from a checkout.
 
 ```sh
 npm install --package-lock=false
 npm run build
-npx @luisurrutia/gram note set "gm" --cookie-header "csrftoken=fake; ds_user_id=123; sessionid=fake" --lsd fake-lsd --dry-run
 ```
 
-After installation or build, the package exposes the `gram` bin:
+After a build, run the compiled CLI directly:
+
+```sh
+node dist/index.js help
+node dist/index.js whoami --browser dia
+```
+
+During development, run the source entry with `npm run dev --`:
+
+```sh
+npm run dev -- help
+npm run dev -- note set "gm" --browser dia --dry-run
+```
+
+The examples below use `gram` because that is the bin name after the package is built and linked or installed from this repo.
+
+## Safety and privacy
+
+- `gram note set` sends a live mutation by default. Use `--dry-run` first unless you already mean to update the Note.
+- `gram profile bio set`, `gram blocked block`, and `gram blocked unblock` require `--yes`.
+- Read-only commands are `whoami`, `following`, `followers`, `timeline`, and `blocked list`.
+- `blocked list` is read-only, but it still makes authenticated private-web requests.
+- Gram does not print raw cookies, session IDs, CSRF tokens, LSD tokens, `fb_dtsg`, `jazoest`, email, phone number, profile image URLs, raw response JSON, or raw private-web payloads.
+- Output keeps safe identity fields such as username, display name, user ID, and private or verified markers.
+- Treat `--verbose`, `--media-links`, and live cursor output as sensitive enough that you should not share it casually.
+
+Use Gram only with accounts you control, and assume private-web behavior can change without notice.
+
+## Quick Start
+
+Save a cookie source, then check which account Gram can see:
 
 ```sh
 gram setup --browser dia
-gram note set "gm" --browser chrome --profile "Default" --dry-run
+gram whoami
 ```
 
-Show the logged-in account:
+Preview a Note without sending it:
 
 ```sh
-gram whoami --browser dia
-gram help whoami
+gram note set "gm" --dry-run
 ```
 
-List relationships for the logged-in or target account:
+Read relationship or timeline data:
 
 ```sh
-gram following -n 20 --browser dia
-gram following --user 12345678 -n 10 --browser dia
-gram following --user luisurrutiaf -n 10 --browser dia
-gram followers -n 20 --browser dia
-gram followers --user 12345678 -n 10 --browser dia
-gram followers --user luisurrutiaf -n 10 --browser dia
+gram following -n 20
+gram followers --user <handle> -n 20
+gram timeline -n 20
 ```
 
-Run confirmed private-web mutations only when you intend to change the logged-in account:
+See blocked accounts:
 
 ```sh
-gram profile bio set "building in public" --yes --browser dia
-gram blocked block 12345678 --yes --browser dia
-gram blocked block loredetaz --yes --browser dia
-gram blocked unblock 12345678 --yes --browser dia
+gram blocked list
 ```
 
-List blocked accounts without mutating the account:
+## Common Workflows
 
-```sh
-gram blocked list --browser dia
-```
-
-Save a browser cookie source for later commands:
+Set up a browser cookie source once:
 
 ```sh
 gram setup
-gram setup --browser dia
+gram setup --browser chrome --profile "Default"
 ```
 
-Preview without sending a request:
+Inspect the current account and its relationships:
 
 ```sh
-gram note set "gm" --browser dia --dry-run
+gram whoami
+gram following -n 50
+gram followers --user <id-or-handle> -n 50
 ```
 
-## Commands
+Read the home timeline, then continue with the cursor Gram prints when another page is available:
 
-### `gram setup`
+```sh
+gram timeline -n 20
+gram timeline --after '<cursor-from-previous-output>'
+```
+
+Preview a Note first. Remove `--dry-run` only when you mean to update the live Instagram Note:
+
+```sh
+gram note set "working on it" --dry-run
+```
+
+Run confirmed account changes only when you intend to mutate the logged-in account:
+
+```sh
+gram profile bio set "new bio text" --yes
+gram blocked block <id-or-handle> --yes
+gram blocked unblock <id-or-handle> --yes
+```
+
+## Command Reference
 
 ```sh
 gram setup [options]
+gram whoami [options]
+gram following [options]
+gram followers [options]
+gram timeline [options]
+gram note set <text> [options]
+gram profile bio set <text> --yes [options]
+gram blocked list [options]
+gram blocked block <id|handle> --yes [options]
+gram blocked unblock <id|handle> --yes [options]
+gram help [command]
 ```
 
-Detects a usable Instagram cookie source, validates it with a non-mutating `whoami` request, and saves cookie-source metadata to the user config. It does not save raw cookies or web tokens.
+### `gram setup`
 
-Options:
+Detects a usable Instagram cookie source, validates it with a non-mutating `whoami` request, and saves cookie-source metadata. It does not save raw cookies or web tokens.
 
-- `--browser <dia|chrome|arc|brave|safari|firefox>` limits detection to one browser source.
-- `--profile <name>` selects a browser profile where supported.
-- `--bridge-path <path>` points at a custom `DiaCookieBridge` executable.
+Useful options:
 
-Examples:
-
-```sh
-gram setup
-gram setup --browser dia
-```
+- `--browser <dia|chrome|arc|brave|safari|firefox>`
+- `--profile <name>`
+- `--bridge-path <path>`
 
 ### `gram whoami`
 
-```sh
-gram whoami [options]
-```
+Shows the logged-in Instagram account using non-mutating requests. It requires cookies containing at least `sessionid`.
 
-Shows the logged-in Instagram account using non-mutating GET requests. Output follows the Bird-style account summary:
+Useful options:
 
-```text
-user: @luisurrutiaf (Luis Urrutia)
-user_id: 12345
-engine: web
-credentials: dia
-```
+- `--browser <dia|chrome|arc|brave|safari|firefox>`
+- `--profile <name>`
+- `--cookie-header <header>`
+- `--user-agent <ua>`
+- `--bridge-path <path>`
 
-Options:
+### `gram following` and `gram followers`
 
-- `--browser <dia|chrome|arc|brave|safari|firefox>` loads browser cookies.
-- `--profile <name>` selects a browser profile where supported.
-- `--cookie-header <header>` supplies a manual Cookie header and keeps it internal.
-- `INSTAGRAM_COOKIE_HEADER` is the manual cookie fallback environment variable.
-- `--user-agent <ua>` overrides the default user agent.
-- `--bridge-path <path>` points at a custom `DiaCookieBridge` executable.
+Lists accounts a target user follows, or accounts following a target user. If `--user` is omitted, Gram uses `ds_user_id` from cookies. Numeric IDs are used directly. Handles, with or without `@`, are resolved first.
 
-`whoami` requires cookies containing at least `sessionid`. If `ds_user_id` is present, Gram can use it for the fallback profile endpoint, but it is not printed as a cookie value.
+Useful options:
 
-### `gram following`
+- `--user <id|handle>`
+- `-n, --limit <count>` from 1 to 100, default 20
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, `--user-agent`, and `--bridge-path`
 
-```sh
-gram following [options]
-```
+### `gram timeline`
 
-Lists accounts the target user follows using non-mutating Instagram GET requests. Numeric user ids go directly to friendship endpoints. Handles, with or without `@`, resolve through `web_profile_info` first.
+Lists safe fields from the logged-in home timeline. By default it hides raw media IDs and media CDN URLs. If another page is available, Gram prints a follow-up `gram timeline --after ...` command.
 
-Options:
+Useful options:
 
-- `--user <id|handle>` selects the target Instagram numeric user id or handle. If omitted, Gram uses `ds_user_id` from cookies.
-- `-n, --limit <count>` controls the number of accounts to print, from 1 to 100. The default is 20.
-- `--browser <dia|chrome|arc|brave|safari|firefox>` loads browser cookies.
-- `--profile <name>` selects a browser profile where supported.
-- `--cookie-header <header>` supplies a manual Cookie header and keeps it internal.
-- `INSTAGRAM_COOKIE_HEADER` is the manual cookie fallback environment variable.
-- `--user-agent <ua>` overrides the default user agent.
-- `--bridge-path <path>` points at a custom `DiaCookieBridge` executable.
-
-Examples:
-
-```sh
-gram following -n 20 --browser dia
-gram following --user 12345678 -n 10 --browser dia
-gram following --user luisurrutiaf -n 10 --browser dia
-```
-
-Output is human-readable, not JSON:
-
-```text
-following for user_id: 12345
-count: 1
-1. @alice (Alice Example) user_id: 111 [private] [verified]
-```
-
-When Gram knows the profile total from handle resolution and a limit returns only part of the list, it prints the total and retrieved counts separately:
-
-```text
-following for user_id: 73306530856
-total: 19
-retrieved: 10
-1. @user1 user_id: 1
-```
-
-When a profile exists but relationship details are private, blocked, or inaccessible, Gram prints the relevant profile count when available and `details unavailable: profile may be private, blocked, or inaccessible.` instead of `count: 0`:
-
-```text
-following for user_id: 295964535
-count: 918
-details unavailable: profile may be private, blocked, or inaccessible.
-```
-
-### `gram followers`
-
-```sh
-gram followers [options]
-```
-
-Lists accounts following the target user using non-mutating Instagram GET requests. Numeric user ids go directly to friendship endpoints. Handles, with or without `@`, resolve through `web_profile_info` first.
-
-Options are the same as `gram following`.
-
-Examples:
-
-```sh
-gram followers -n 20 --browser dia
-gram followers --user 12345678 -n 10 --browser dia
-gram followers --user luisurrutiaf -n 10 --browser dia
-```
-
-If no accounts are returned, Gram prints a clear empty-list message such as `No followers found.`.
+- `-n, --limit <count>` from 1 to 100, default 20
+- `--after <cursor>`
+- `--doc-id <id>`
+- `--full-captions`
+- `--media-links`
+- `--verbose`
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, `--user-agent`, and `--bridge-path`
 
 ### `gram note set`
 
-```sh
-gram note set <text> [options]
-```
+Sets the active Instagram Note. This command sends a live mutation by default when valid credentials and tokens are available. Use `--dry-run` to preview without sending.
 
-Options:
+Useful options:
 
-- `--browser <dia|chrome|arc|brave|safari|firefox>` loads browser cookies.
-- `--profile <name>` selects a browser profile where supported.
-- `--cookie-header <header>` supplies a manual Cookie header and keeps it internal.
-- `INSTAGRAM_COOKIE_HEADER` is the manual cookie fallback environment variable.
-- `--actor-id <id>` overrides the actor id; otherwise `ds_user_id` from cookies is used.
-- `--doc-id <id>` overrides the default `26976935465280433` GraphQL doc id.
-- `--lsd <token>`, `--fb-dtsg <token>`, and `--jazoest <token>` override web tokens.
-- Live sends automatically GET `https://www.instagram.com/` to discover missing required web tokens such as LSD before the mutation.
-- `--resolve-web-tokens` forces that discovery before a live send even when overrides are present. It does not run during `--dry-run`.
-- `--user-agent <ua>` overrides the default user agent.
-- `--bridge-path <path>` points at a custom `DiaCookieBridge` executable.
-- `--dry-run` previews the note text and prepared credentials without sending a request.
+- `--dry-run`
+- `--browser <dia|chrome|arc|brave|safari|firefox>`
+- `--profile <name>`
+- `--cookie-header <header>`
+- `--actor-id <id>`
+- `--doc-id <id>`
+- `--lsd <token>`
+- `--fb-dtsg <token>`
+- `--jazoest <token>`
+- `--resolve-web-tokens`
+- `--user-agent <ua>`
+- `--bridge-path <path>`
+
+Dry runs do not fetch Instagram home HTML or resolve web tokens. Live sends can discover missing web tokens before the mutation.
 
 ### `gram profile bio set`
 
-```sh
-gram profile bio set <text> --yes [options]
-```
+Updates the logged-in profile biography. This is a mutating command and requires `--yes` plus cookies containing `sessionid` and `csrftoken`.
 
-Updates the logged-in profile biography. Gram first fetches the current editable profile form data, preserves the returned editable fields, changes only `biography`, and submits the form-encoded edit request.
+Useful options:
 
-Options:
-
-- `--yes` confirms the mutating profile update and is required.
-- `--browser <dia|chrome|arc|brave|safari|firefox>` loads browser cookies.
-- `--profile <name>` selects a browser profile where supported.
-- `--cookie-header <header>` supplies a manual Cookie header and keeps it internal.
-- `INSTAGRAM_COOKIE_HEADER` is the manual cookie fallback environment variable.
-- `--user-agent <ua>` overrides the default user agent.
-- `--bridge-path <path>` points at a custom `DiaCookieBridge` executable.
-
-Live execution requires cookies containing `sessionid` and `csrftoken`. Output is human-readable and intentionally omits the new bio text, raw cookies, CSRF token, raw response JSON, email, phone number, and profile image URLs.
+- `--yes`
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, `--user-agent`, and `--bridge-path`
 
 ### `gram blocked list`
 
-```sh
-gram blocked list [options]
-```
+Lists blocked accounts for the logged-in user. This command is read-only, but it still makes authenticated private-web requests and requires cookies containing `sessionid` and `csrftoken`.
 
-Lists blocked accounts for the logged-in user. This command is read-only and does not require `--yes`, but it still requires authenticated cookies containing `sessionid` and `csrftoken`.
+Useful options:
 
-Gram first fetches `https://www.instagram.com/accounts/blocked_accounts/`, parses public bootstrap data, computes the current WebBloks version id, Meta-style async params, and Haste bitmaps in Node, then POSTs a first-page request to the Bloks settings endpoint. When that first response is only a Bloks shell, Gram follows the embedded blocked-accounts reloader action and parses the returned rows. Output is human-readable and relationship-style:
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, `--user-agent`, and `--bridge-path`
 
-```text
-blocked for current user
-count: 1
-1. @alice (Alice Example) user_id: 111 [private] [verified]
-```
+### `gram blocked block` and `gram blocked unblock`
 
-Options:
+Blocks or unblocks an Instagram user ID or handle. These are mutating commands and require `--yes` plus cookies containing `sessionid` and `csrftoken`.
 
-- `--browser <dia|chrome|arc|brave|safari|firefox>` loads browser cookies.
-- `--profile <name>` selects a browser profile where supported.
-- `--cookie-header <header>` supplies a manual Cookie header and keeps it internal.
-- `INSTAGRAM_COOKIE_HEADER` is the manual cookie fallback environment variable.
-- `--user-agent <ua>` overrides the default user agent.
-- `--bridge-path <path>` points at a custom `DiaCookieBridge` executable.
+Useful options:
 
-### `gram blocked block` / `gram blocked unblock`
+- `--yes`
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, `--user-agent`, and `--bridge-path`
 
-```sh
-gram blocked block <id|handle> --yes [options]
-gram blocked unblock <id|handle> --yes [options]
-```
+## Cookies and config
 
-Blocks or unblocks an Instagram user id or handle.
+Gram can get cookies from these sources:
 
-`block` uses the friendship POST endpoint. `unblock` loads the blocked-list Bloks runtime, finds the target row, then posts the confirm and final unblock action handlers. Handles, with or without a leading `@`, resolve through `web_profile_info` first and then use the resolved numeric user id for the mutation.
+- Browser cookies with `--browser <dia|chrome|arc|brave|safari|firefox>`.
+- Browser profiles with `--profile <name>` where supported.
+- Manual cookies with `--cookie-header <header>`.
+- Manual cookies from `INSTAGRAM_COOKIE_HEADER`.
+- Saved config from `gram setup`.
 
-Options:
+Saved config lives at `$XDG_CONFIG_HOME/gram/config.json`. If `XDG_CONFIG_HOME` is not set, Gram uses `~/.config/gram/config.json`.
 
-- `--yes` confirms the mutating block/unblock change and is required.
-- `--browser <dia|chrome|arc|brave|safari|firefox>` loads browser cookies.
-- `--profile <name>` selects a browser profile where supported.
-- `--cookie-header <header>` supplies a manual Cookie header and keeps it internal.
-- `INSTAGRAM_COOKIE_HEADER` is the manual cookie fallback environment variable.
-- `--user-agent <ua>` overrides the default user agent.
-- `--bridge-path <path>` points at a custom `DiaCookieBridge` executable.
-
-GraphQL block/unblock is intentionally out of scope. `gram blocked list` and the unblock action flow use the Bloks settings endpoint and never print raw Bloks response JSON.
-
-## Cookie sources
-
-Manual cookies are accepted through `--cookie-header` or `INSTAGRAM_COOKIE_HEADER`. The raw header is used only in memory for request preparation and is not printed in dry-run summaries.
-
-Saved user config lives at `$XDG_CONFIG_HOME/gram/config.json`. If `XDG_CONFIG_HOME` is not set, Gram uses `~/.config/gram/config.json`.
-
-The config file is strict JSON with this shape:
+The config stores cookie-source metadata, not raw cookies:
 
 ```json
 {
@@ -307,89 +251,36 @@ The config file is strict JSON with this shape:
 }
 ```
 
-Only `cookies.browser` is required. `cookies.profile` and `cookies.bridgePath` are optional.
-
 Cookie source precedence is:
 
 1. `--cookie-header`
 2. `INSTAGRAM_COOKIE_HEADER`
 3. Explicit browser flags such as `--browser`, `--profile`, and `--bridge-path`
 4. Saved user config
-5. An actionable error that asks you to pass cookies, choose a browser source, or run `gram setup`
+5. An error asking you to pass cookies, choose a browser source, or run `gram setup`
 
-The saved config never stores raw cookies, session IDs, CSRF tokens, LSD tokens, `fb_dtsg`, or `jazoest`.
-
-Chrome, Arc, Brave, Safari, and Firefox use `@steipete/sweet-cookie` from Node. Arc and Brave are queried through the Chrome browser backend with the appropriate Chromium browser selector.
-
-Dia uses the Swift bridge under `swift/DiaCookieBridge` because Dia uses `Dia Safe Storage`. Build it with:
+Dia support uses the Swift bridge under `swift/DiaCookieBridge`. Build it when needed with:
 
 ```sh
 swift build --package-path swift/DiaCookieBridge -c release
 ```
 
-The bridge depends on SweetCookieKit `0.4.1`, queries `instagram.com`, writes JSON cookie records to stdout, and writes diagnostics only to stderr without raw cookie values.
+## Development and validation
 
-## Note mutation details
-
-The execution path uses `https://www.instagram.com/api/graphql` with a form-urlencoded POST, `fb_api_caller_class=RelayModern`, `fb_api_req_friendly_name=usePolarisCreateInboxTrayItemSubmitMutation`, default `doc_id=26976935465280433`, and this variables shape:
-
-```json
-{
-  "input": {
-    "actor_id": "<actor-id>",
-    "client_mutation_id": "1",
-    "additional_params": {
-      "note_create_params": {
-        "note_style": 0,
-        "text": "<text>"
-      }
-    },
-    "audience": 0,
-    "inbox_tray_item_type": "note"
-  }
-}
-```
-
-Live execution requires a Cookie header containing `sessionid` and `csrftoken`, an actor id from `ds_user_id` or `--actor-id`, and an LSD token. If LSD is not provided with `--lsd`, Gram automatically fetches Instagram home HTML to discover it before the live mutation. Headers include `cookie`, `x-csrftoken`, `x-fb-lsd`, `x-ig-app-id`, `user-agent`, `origin`, `referer`, and form content type. When available, `lsd`, `fb_dtsg`, and `jazoest` are also included as top-level form fields.
-
-## Profile bio request details
-
-`gram profile bio set` GETs `https://www.instagram.com/api/v1/accounts/edit/web_form_data/`, reads the `form_data` object, changes only `biography`, and POSTs form-encoded data to `https://www.instagram.com/api/v1/web/accounts/edit/`. Headers include `cookie`, `x-csrftoken`, `x-ig-app-id`, `x-requested-with`, `origin`, `referer`, `user-agent`, and form content type. Response parsing is limited to the initial form data needed to preserve existing editable fields; POST response JSON is not printed.
-
-## Blocked mutation request details
-
-`gram blocked block` POSTs to `https://www.instagram.com/web/friendships/{userId}/block/`. `gram blocked unblock` first loads `https://www.instagram.com/accounts/blocked_accounts/`, follows the blocked-accounts reloader to find the target row, then POSTs Bloks actions for `com.instagram.portable_settings.blocked_accounts.confirm_unblock_action_handler` and `com.instagram.portable_settings.blocked_accounts.unblock_action_handler`. Handle targets, with or without a leading `@`, are first resolved with `https://www.instagram.com/api/v1/users/web_profile_info/?username=<handle>` and then used as numeric user ids. Both commands require `--yes`, `sessionid`, and `csrftoken`. Headers include `cookie`, `x-csrftoken`, `x-ig-app-id`, `x-requested-with`, `origin`, `referer`, and `user-agent`. Response JSON and raw Bloks data are not printed.
-
-## Blocked list request details
-
-`gram blocked list` GETs `https://www.instagram.com/accounts/blocked_accounts/`, parses public bootstrap data, computes Meta-style async params such as `__dyn` plus Haste bitmaps such as `__csr`, `__hsdp`, `__hblp`, and `__sjsp`, then POSTs form-encoded data to `https://www.instagram.com/async/wbloks/fetch/?appid=com.instagram.portable_settings.privacy.blocked_accounts_v2&type=app&__bkv=<runtime-version>`. The first form body includes the computed params, an incremented `__req`, and `params={}`. If the entrypoint response embeds the known blocked-accounts reloader action, Gram makes a second form-encoded Bloks POST with the reloader app id, `type=action`, the same runtime WebBloks version id, and only the reloader params from that response. Gram does not hardcode captured `__bkv`, request-body values, cookies, CSRF tokens, `fb_dtsg`, `jazoest`, `lsd`, or raw response data. Response parsing keeps only safe identity fields and discards private contact fields, profile image URLs, cookies, tokens, and raw Bloks JSON.
-
-## Relationship request details
-
-`gram following` and `gram followers` require cookies containing at least `sessionid`. If `--user` is omitted, cookies must also contain `ds_user_id` so Gram can identify the default target account.
-
-Numeric `--user` values go directly to the friendship endpoints. Handle values, with or without a leading `@`, are first resolved with `https://www.instagram.com/api/v1/users/web_profile_info/?username=<handle>` and then used as numeric user ids. When handle resolution provides a known profile total, limited list output prints `total` separately from `retrieved`; otherwise, listed output falls back to `count`. If a profile exists but relationship details are private, blocked, or inaccessible, Gram prints the relevant profile count for the command when available and a `details unavailable` line instead of `count: 0`.
-
-The execution path uses GET-only friendship endpoints under `https://www.instagram.com/api/v1/friendships/{userId}/following/` or `/followers/`, with `count` and optional `max_id` query parameters for pagination. Headers include `accept`, `cookie`, `origin`, `referer`, `user-agent`, `x-ig-app-id`, `x-requested-with`, and `x-csrftoken` when available. Response parsing keeps only safe identity fields and discards private contact fields, profile image URLs, cookies, and tokens.
-
-## Validation
+Useful local checks:
 
 ```sh
-pnpm exec vitest run tests/options.test.ts tests/program.test.ts tests/profileEdit.test.ts tests/blocking.test.ts
 npm run typecheck
 npm test
 npm run build
 npm run format:check
 node dist/index.js --help
 node dist/index.js help whoami
-node dist/index.js help following
-node dist/index.js help followers
-node dist/index.js help profile
-node dist/index.js help blocked
 node dist/index.js note set "hello" --cookie-header "csrftoken=fake-csrf; ds_user_id=12345; sessionid=fake-session" --lsd fake-lsd --dry-run
-swift build --package-path swift/DiaCookieBridge -c release
 ```
 
-Never validate `gram note set` without `--dry-run` unless you intentionally want to update the live Instagram Note.
-Never live-validate `gram profile bio set`, `gram blocked block`, or `gram blocked unblock` unless you intentionally want to mutate the logged-in Instagram account.
-Do not live-validate `gram blocked list` casually with real cookies; it is read-only, but it still makes authenticated private-web requests.
+Do not validate `gram note set` without `--dry-run` unless you intend to update the live Instagram Note. Do not live-validate `profile bio set`, `blocked block`, or `blocked unblock` unless you intend to mutate the logged-in account. Avoid casual live validation of `blocked list`; it is read-only, but it still uses authenticated private-web requests.
+
+## Technical docs
+
+Implementation details, request flows, parser notes, and lower-level protocol behavior belong in [docs/README.md](docs/README.md).
