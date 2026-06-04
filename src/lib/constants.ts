@@ -1,5 +1,7 @@
 export const INSTAGRAM_GRAPHQL_ENDPOINT =
   "https://www.instagram.com/api/graphql";
+export const INSTAGRAM_TIMELINE_GRAPHQL_ENDPOINT =
+  "https://www.instagram.com/graphql/query";
 export const INSTAGRAM_HOME_URL = "https://www.instagram.com/";
 export const INSTAGRAM_CURRENT_USER_ENDPOINT =
   "https://www.instagram.com/api/v1/accounts/current_user/?edit=true";
@@ -27,6 +29,11 @@ export const INSTAGRAM_WEB_FRIENDSHIPS_ENDPOINT_BASE =
   "https://www.instagram.com/web/friendships";
 export const FRIENDLY_NAME = "usePolarisCreateInboxTrayItemSubmitMutation";
 export const DEFAULT_DOC_ID = "26976935465280433";
+export const TIMELINE_FRIENDLY_NAME =
+  "PolarisFeedRootPaginationCachedQuery_subscribe";
+export const DEFAULT_TIMELINE_DOC_ID = "26835100829515742";
+export const TIMELINE_ROOT_FIELD_NAME =
+  "xdt_api__v1__feed__timeline__connection";
 export const DEFAULT_IG_APP_ID = "936619743392459";
 export const DEFAULT_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) gram/0.1.0 Safari/537.36";

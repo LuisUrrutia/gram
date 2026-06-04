@@ -248,6 +248,65 @@ describe("CLI option parsing", () => {
     );
   });
 
+  it("parses timeline with default and explicit pagination options", () => {
+    expect(parseCliArgs(["timeline"])).toEqual({
+      kind: "timeline",
+      options: { limit: 20 },
+    });
+    expect(
+      parseCliArgs([
+        "timeline",
+        "-n",
+        "10",
+        "--after",
+        "cursor-2",
+        "--doc-id",
+        "doc-override",
+        "--cookie-header",
+        "sessionid=fake-session",
+        "--user-agent",
+        "fake-agent",
+        "--full-captions",
+        "--media-links",
+        "--verbose",
+      ]),
+    ).toEqual({
+      kind: "timeline",
+      options: {
+        limit: 10,
+        after: "cursor-2",
+        docId: "doc-override",
+        cookieHeader: "sessionid=fake-session",
+        userAgent: "fake-agent",
+        fullCaptions: true,
+        mediaLinks: true,
+        verbose: true,
+      },
+    });
+  });
+
+  it("parses command-specific timeline help", () => {
+    expect(parseCliArgs(["help", "timeline"])).toEqual({
+      kind: "help",
+      topic: "timeline",
+    });
+    expect(parseCliArgs(["timeline", "--help"])).toEqual({
+      kind: "help",
+      topic: "timeline",
+    });
+  });
+
+  it("rejects invalid timeline limits and positionals", () => {
+    for (const limit of ["abc", "1.5", "0", "-1", "101"]) {
+      expect(() => parseCliArgs(["timeline", "--limit", limit])).toThrow(
+        "--limit must be an integer from 1 to 100.",
+      );
+    }
+    expect(() => parseCliArgs(["timeline", "extra"])).toThrow(
+      "gram timeline [options]",
+    );
+  });
+
   it("parses profile bio set with yes and cookie options", () => {
     expect(
       parseCliArgs([

@@ -3,6 +3,7 @@ import { runNoteSet } from "../commands/note.js";
 import { runProfileBioSet } from "../commands/profile.js";
 import { runRelationships } from "../commands/relationships.js";
 import { runSetup } from "../commands/setup.js";
+import { runTimeline } from "../commands/timeline.js";
 import { runWhoami } from "../commands/whoami.js";
 import { helpText } from "./help.js";
 import { parseCliArgs } from "./options.js";
@@ -33,6 +34,11 @@ export async function run(
 
     if (command.kind === "following" || command.kind === "followers") {
       await runRelationships(command.kind, command.options, ctx);
+      return 0;
+    }
+
+    if (command.kind === "timeline") {
+      await runTimeline(command.options, ctx);
       return 0;
     }
 
@@ -91,6 +97,9 @@ function helpGuidance(argv: string[]): string {
   }
   if (command === "following" || command === "followers") {
     return `Run \`gram help ${command}\` for ${command} usage, cookie requirements, and limit options.`;
+  }
+  if (command === "timeline") {
+    return "Run `gram help timeline` for timeline usage, cookie requirements, pagination, and safety notes.";
   }
   if (command === "profile") {
     return "Run `gram help profile` for profile bio usage, cookie requirements, and confirmation guidance.";

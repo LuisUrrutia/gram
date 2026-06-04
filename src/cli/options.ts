@@ -41,6 +41,20 @@ export type RelationshipListOptions = {
   bridgePath?: string;
 };
 
+export type TimelineOptions = {
+  limit: number;
+  after?: string;
+  docId?: string;
+  fullCaptions?: boolean;
+  mediaLinks?: boolean;
+  verbose?: boolean;
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+  bridgePath?: string;
+};
+
 export type ProfileBioSetOptions = {
   text: string;
   yes: boolean;
@@ -75,6 +89,7 @@ export type HelpTopic =
   | "setup"
   | "following"
   | "followers"
+  | "timeline"
   | "profile"
   | "blocked";
 
@@ -83,6 +98,7 @@ export type ParsedCommand =
   | { kind: "whoami"; options: WhoamiOptions }
   | { kind: "following"; options: RelationshipListOptions }
   | { kind: "followers"; options: RelationshipListOptions }
+  | { kind: "timeline"; options: TimelineOptions }
   | { kind: "profile-bio-set"; options: ProfileBioSetOptions }
   | { kind: "blocked-list"; options: BlockedListOptions }
   | { kind: "blocked-block"; options: BlockedMutationOptions }
@@ -124,6 +140,10 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
     );
   }
 
+  if (resource === "timeline") {
+    return parseTimelineCommand([action, ...rest].filter(isDefined));
+  }
+
   if (resource === "profile") {
     return parseProfileCommand(action, rest);
   }
@@ -140,7 +160,7 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
 
   if (resource !== "note" || action !== "set") {
     throw new Error(
-      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
+      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram timeline, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
     );
   }
 
@@ -321,6 +341,7 @@ function parseHelpCommand(
     topic === "note" ||
     topic === "following" ||
     topic === "followers" ||
+    topic === "timeline" ||
     topic === "profile" ||
     topic === "blocked"
   ) {
@@ -380,6 +401,50 @@ function parseRelationshipCommand(
       ...(values["bridge-path"] === undefined
         ? {}
         : { bridgePath: values["bridge-path"] }),
+    },
+  };
+}
+
+function parseTimelineCommand(args: string[]): ParsedCommand {
+  if (args.includes("--help") || args.includes("-h")) {
+    return { kind: "help", topic: "timeline" };
+  }
+
+  prevalidateRelationshipLimit(args);
+
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      limit: { type: "string", short: "n", default: "20" },
+      after: { type: "string" },
+      "doc-id": { type: "string" },
+      "full-captions": { type: "boolean", default: false },
+      "media-links": { type: "boolean", default: false },
+      verbose: { type: "boolean", default: false },
+      browser: { type: "string" },
+      profile: { type: "string" },
+      "cookie-header": { type: "string" },
+      "user-agent": { type: "string" },
+      "bridge-path": { type: "string" },
+    },
+  });
+
+  if (positionals.length > 0) {
+    throw new Error("Expected command shape: gram timeline [options].");
+  }
+
+  const limit = parseRelationshipLimit(values.limit);
+  return {
+    kind: "timeline",
+    options: {
+      limit,
+      ...(values.after === undefined ? {} : { after: values.after }),
+      ...(values["doc-id"] === undefined ? {} : { docId: values["doc-id"] }),
+      ...(values["full-captions"] === true ? { fullCaptions: true } : {}),
+      ...(values["media-links"] === true ? { mediaLinks: true } : {}),
+      ...(values.verbose === true ? { verbose: true } : {}),
+      ...parseCookieLikeOptions(values),
     },
   };
 }

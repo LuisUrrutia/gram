@@ -80,12 +80,153 @@ describe("program whoami command", () => {
   });
 });
 
+describe("program timeline command", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("prints mocked timeline output without secrets", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      responseText(timelineHomePageHtml()),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "timeline",
+        "--limit",
+        "1",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://www.instagram.com/");
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe("GET");
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("timeline for current user");
+    expect(output).toContain("@alice (Alice Example)");
+    expect(output).toContain("link: https://www.instagram.com/p/ABC123/");
+    expect(output).toContain("feed | likes: 10 | comments: 2");
+    expect(output).toContain("To get more timeline posts, run:");
+    expect(output).toContain("  gram timeline --after 'cursor-2'");
+    expect(output).not.toContain("code: ABC123");
+    expect(output).not.toContain("id: media-1");
+    expect(output).not.toContain("source: media");
+    expect(output).not.toContain("end_cursor");
+    expect(output).not.toContain("has_next_page");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+    expect(output).not.toContain("secret@example.com");
+    expect(output).not.toContain("+15555555555");
+    expect(output).not.toContain("private.jpg");
+    expect(output).not.toContain("cdn.example.com");
+  });
+
+  it("loads one cursor page after the homepage by default", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(responseText(timelineHomePageHtml()))
+      .mockResolvedValueOnce(responseJson(timelineCursorPageJson()));
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "timeline",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://www.instagram.com/");
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe(
+      "https://www.instagram.com/graphql/query",
+    );
+    const secondBody = fetchImpl.mock.calls[1]?.[1]?.body;
+    if (!(secondBody instanceof URLSearchParams)) {
+      throw new Error("Expected second timeline request body.");
+    }
+    expect(secondBody.get("fb_api_req_friendly_name")).toBe(
+      "PolarisFeedTimelineRootV2Query",
+    );
+    expect(JSON.parse(String(secondBody.get("variables")))).toMatchObject({
+      after: "cursor-2",
+      first: 12,
+      variant: "home",
+      data: { device_id: "fake-device-id" },
+    });
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("@alice (Alice Example)");
+    expect(output).toContain("@bob (Bob Example)");
+    expect(output).toContain("link: https://www.instagram.com/p/DEF456/");
+    expect(output).toContain("  gram timeline --after 'cursor-3'");
+    expect(output).not.toContain("cursor-2");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+  });
+
+  it("prints best media URLs only with the media-links flag", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      responseText(timelineHomePageHtml()),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "timeline",
+        "--limit",
+        "1",
+        "--media-links",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(0);
+
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain(
+      "media image: https://cdn.example.com/photo-large.jpg",
+    );
+    expect(output).toContain(
+      "media video: https://cdn.example.com/video-large.mp4",
+    );
+    expect(output).not.toContain("photo-small.jpg");
+    expect(output).not.toContain("video-small.mp4");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+  });
+
+  it("fails before network when timeline cookies lack sessionid", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchImpl);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    await expect(
+      run(["timeline", "--cookie-header", "csrftoken=fake-csrf"]),
+    ).resolves.toBe(1);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const output = String(error.mock.calls[0]?.[0]);
+    expect(output).toContain(
+      "Timeline lookup requires cookies containing sessionid.",
+    );
+    expect(output).toContain("gram help timeline");
+    expect(output).not.toContain("fake-csrf");
+  });
+});
+
 describe("program help output", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("prints root help with note, whoami, relationship, private-web, and setup commands", async () => {
+  it("prints root help with note, whoami, relationship, timeline, private-web, and setup commands", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
     await expect(run([], {})).resolves.toBe(0);
@@ -95,6 +236,7 @@ describe("program help output", () => {
     expect(output).toContain("gram whoami");
     expect(output).toContain("gram following");
     expect(output).toContain("gram followers");
+    expect(output).toContain("gram timeline");
     expect(output).toContain("gram profile bio set <text> --yes");
     expect(output).toContain("gram blocked list");
     expect(output).toContain("gram blocked block <id|handle> --yes");
@@ -112,6 +254,9 @@ describe("program help output", () => {
     );
     expect(output).toContain(
       "following/followers only use non-mutating Instagram GET requests",
+    );
+    expect(output).toContain(
+      "timeline uses read-only Instagram timeline requests",
     );
     expect(output).toContain(
       "Private-web profile and blocked mutations require --yes",
@@ -169,6 +314,23 @@ describe("program help output", () => {
     expect(followersOutput).toContain("accounts following the target user");
     expect(followersOutput).toContain("--user <id|handle>");
     expect(followersOutput).toContain("-n, --limit <count>");
+  });
+
+  it("prints timeline command help", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(run(["help", "timeline"], {})).resolves.toBe(0);
+
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("gram timeline");
+    expect(output).toContain("read-only timeline requests");
+    expect(output).toContain("--after <cursor>");
+    expect(output).toContain("next-page command");
+    expect(output).toContain("--doc-id <id>");
+    expect(output).toContain("--full-captions");
+    expect(output).toContain("--media-links");
+    expect(output).toContain("--verbose");
+    expect(output).toContain("raw cookies, tokens");
   });
 
   it("prints profile and blocked command help", async () => {
@@ -1166,7 +1328,7 @@ describe("program failure output", () => {
 
     const output = String(error.mock.calls[0]?.[0]);
     expect(output).toContain(
-      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
+      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram timeline, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
     );
     expect(output).not.toContain("Explanation:");
     expect(output).toContain("gram help");
@@ -1187,6 +1349,120 @@ function responseText(body: string): Response {
     status: 200,
     text: async () => body,
   } as Response;
+}
+
+function timelineHomePageHtml(): string {
+  return `<script type="application/json">${JSON.stringify({
+    expectedPreloaders: [timelineFeedPreloader()],
+    data: {
+      xdt_api__v1__feed__timeline__connection: {
+        edges: [
+          {
+            node: {
+              media: {
+                id: "media-1",
+                code: "ABC123",
+                media_type: 1,
+                like_count: 10,
+                comment_count: 2,
+                image_versions2: {
+                  candidates: [
+                    {
+                      url: "https://cdn.example.com/photo-small.jpg",
+                      width: 640,
+                      height: 800,
+                    },
+                    {
+                      url: "https://cdn.example.com/photo-large.jpg",
+                      width: 1440,
+                      height: 1800,
+                    },
+                  ],
+                },
+                video_versions: [
+                  {
+                    url: "https://cdn.example.com/video-small.mp4",
+                    width: 640,
+                    height: 1138,
+                  },
+                  {
+                    url: "https://cdn.example.com/video-large.mp4",
+                    width: 1080,
+                    height: 1920,
+                  },
+                ],
+                caption: { text: "safe caption" },
+                user: {
+                  id: "user-1",
+                  username: "alice",
+                  full_name: "Alice Example",
+                  email: "secret@example.com",
+                  phone_number: "+15555555555",
+                  profile_pic_url: "https://example.com/private.jpg",
+                },
+              },
+            },
+          },
+        ],
+        page_info: {
+          has_next_page: true,
+          end_cursor: "cursor-2",
+        },
+      },
+    },
+  })}</script>`;
+}
+
+function timelineFeedPreloader() {
+  return {
+    queryID: "feed-query-doc",
+    queryName: "PolarisFeedTimelineRootV2Query",
+    variables: {
+      data: {
+        device_id: "fake-device-id",
+        is_async_ads_double_request: false,
+        is_async_ads_in_headload_enabled: true,
+        is_async_ads_rti: false,
+      },
+      first: 3,
+      variant: "home",
+      __relay_internal__pv__PolarisAIGMAccountLabelEnabledrelayprovider: false,
+      __relay_internal__pv__PolarisAIGMMediaWebLabelEnabledrelayprovider: false,
+      __relay_internal__pv__PolarisImmersiveFeedChainingEnabledrelayprovider: true,
+    },
+  };
+}
+
+function timelineCursorPageJson() {
+  return {
+    data: {
+      xdt_api__v1__feed__timeline__connection: {
+        edges: [
+          {
+            node: {
+              media: {
+                id: "media-2",
+                code: "DEF456",
+                media_type: 1,
+                like_count: 5,
+                comment_count: 1,
+                caption: { text: "second page caption" },
+                user: {
+                  id: "user-2",
+                  username: "bob",
+                  full_name: "Bob Example",
+                },
+              },
+            },
+          },
+        ],
+        page_info: {
+          has_next_page: true,
+          end_cursor: "cursor-3",
+        },
+      },
+    },
+  };
 }
 
 function blockedAccountsPageHtml(): string {
