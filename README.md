@@ -12,7 +12,7 @@ The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>
 - Lists blocked accounts for the logged-in user.
 - Sets an Instagram Note, with `--dry-run` available for previews.
 - Updates the profile bio, blocks users, and unblocks users only after `--yes` confirmation.
-- Loads cookies from Dia, Chrome, Arc, Brave, Safari, Firefox, a manual Cookie header, an environment variable, or saved config.
+- Loads cookies from Chrome, Arc, Brave, Safari, Firefox, a manual Cookie header, an environment variable, or saved config.
 
 ## Install and build
 
@@ -27,14 +27,14 @@ After a build, run the compiled CLI directly:
 
 ```sh
 node dist/index.js help
-node dist/index.js whoami --browser dia
+node dist/index.js whoami --browser chrome
 ```
 
 During development, run the source entry with `npm run dev --`:
 
 ```sh
 npm run dev -- help
-npm run dev -- note set "gm" --browser dia --dry-run
+npm run dev -- note set "gm" --browser chrome --dry-run
 ```
 
 The examples below use `gram` because that is the bin name after the package is built and linked or installed from this repo.
@@ -56,7 +56,7 @@ Use Gram only with accounts you control, and assume private-web behavior can cha
 Save a cookie source, then check which account Gram can see:
 
 ```sh
-gram setup --browser dia
+gram setup --browser chrome
 gram whoami
 ```
 
@@ -140,9 +140,8 @@ Detects a usable Instagram cookie source, validates it with a non-mutating `whoa
 
 Useful options:
 
-- `--browser <dia|chrome|arc|brave|safari|firefox>`
+- `--browser <chrome|arc|brave|safari|firefox>`
 - `--profile <name>`
-- `--bridge-path <path>`
 
 ### `gram whoami`
 
@@ -150,11 +149,10 @@ Shows the logged-in Instagram account using non-mutating requests. It requires c
 
 Useful options:
 
-- `--browser <dia|chrome|arc|brave|safari|firefox>`
+- `--browser <chrome|arc|brave|safari|firefox>`
 - `--profile <name>`
 - `--cookie-header <header>`
 - `--user-agent <ua>`
-- `--bridge-path <path>`
 
 ### `gram following` and `gram followers`
 
@@ -164,7 +162,7 @@ Useful options:
 
 - `--user <id|handle>`
 - `-n, --limit <count>` from 1 to 100, default 20
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, `--user-agent`, and `--bridge-path`
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
 
 ### `gram timeline`
 
@@ -178,7 +176,7 @@ Useful options:
 - `--full-captions`
 - `--media-links`
 - `--verbose`
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, `--user-agent`, and `--bridge-path`
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
 
 ### `gram note set`
 
@@ -187,7 +185,7 @@ Sets the active Instagram Note. This command sends a live mutation by default wh
 Useful options:
 
 - `--dry-run`
-- `--browser <dia|chrome|arc|brave|safari|firefox>`
+- `--browser <chrome|arc|brave|safari|firefox>`
 - `--profile <name>`
 - `--cookie-header <header>`
 - `--actor-id <id>`
@@ -197,7 +195,6 @@ Useful options:
 - `--jazoest <token>`
 - `--resolve-web-tokens`
 - `--user-agent <ua>`
-- `--bridge-path <path>`
 
 Dry runs do not fetch Instagram home HTML or resolve web tokens. Live sends can discover missing web tokens before the mutation.
 
@@ -208,7 +205,7 @@ Updates the logged-in profile biography. This is a mutating command and requires
 Useful options:
 
 - `--yes`
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, `--user-agent`, and `--bridge-path`
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
 
 ### `gram blocked list`
 
@@ -216,7 +213,7 @@ Lists blocked accounts for the logged-in user. This command is read-only, but it
 
 Useful options:
 
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, `--user-agent`, and `--bridge-path`
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
 
 ### `gram blocked block` and `gram blocked unblock`
 
@@ -225,13 +222,13 @@ Blocks or unblocks an Instagram user ID or handle. These are mutating commands a
 Useful options:
 
 - `--yes`
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, `--user-agent`, and `--bridge-path`
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
 
 ## Cookies and config
 
 Gram can get cookies from these sources:
 
-- Browser cookies with `--browser <dia|chrome|arc|brave|safari|firefox>`.
+- Browser cookies with `--browser <chrome|arc|brave|safari|firefox>`.
 - Browser profiles with `--profile <name>` where supported.
 - Manual cookies with `--cookie-header <header>`.
 - Manual cookies from `INSTAGRAM_COOKIE_HEADER`.
@@ -244,9 +241,8 @@ The config stores cookie-source metadata, not raw cookies:
 ```json
 {
   "cookies": {
-    "browser": "dia",
-    "profile": "Default",
-    "bridgePath": "/path/to/DiaCookieBridge"
+    "browser": "chrome",
+    "profile": "Default"
   }
 }
 ```
@@ -255,15 +251,9 @@ Cookie source precedence is:
 
 1. `--cookie-header`
 2. `INSTAGRAM_COOKIE_HEADER`
-3. Explicit browser flags such as `--browser`, `--profile`, and `--bridge-path`
+3. Explicit browser flags such as `--browser` and `--profile`
 4. Saved user config
 5. An error asking you to pass cookies, choose a browser source, or run `gram setup`
-
-Dia support uses the Swift bridge under `swift/DiaCookieBridge`. Build it when needed with:
-
-```sh
-swift build --package-path swift/DiaCookieBridge -c release
-```
 
 ## Development and validation
 

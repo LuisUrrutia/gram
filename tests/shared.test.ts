@@ -37,7 +37,6 @@ describe("resolveCliCookieOptions", () => {
       profile: "Default",
       cookieHeader: "sessionid=manual",
       envCookieHeader: "sessionid=env",
-      bridgePath: undefined,
     } satisfies ResolveCookiesOptions);
     expect(readUserConfig).not.toHaveBeenCalled();
   });
@@ -58,7 +57,6 @@ describe("resolveCliCookieOptions", () => {
       profile: "Default",
       cookieHeader: undefined,
       envCookieHeader: "  sessionid=env  ",
-      bridgePath: undefined,
     } satisfies ResolveCookiesOptions);
     expect(readUserConfig).not.toHaveBeenCalled();
   });
@@ -71,42 +69,39 @@ describe("resolveCliCookieOptions", () => {
 
     await expect(
       resolveCliCookieOptions(
-        { browser: "dia", profile: "Explicit", bridgePath: "/explicit/bridge" },
+        { browser: "chrome", profile: "Explicit" },
         { env: { INSTAGRAM_COOKIE_HEADER: "   " } },
       ),
     ).resolves.toEqual({
-      browser: "dia",
+      browser: "chrome",
       profile: "Explicit",
       cookieHeader: undefined,
       envCookieHeader: "   ",
-      bridgePath: "/explicit/bridge",
     } satisfies ResolveCookiesOptions);
     expect(readUserConfig).not.toHaveBeenCalled();
   });
 
-  it("falls back to saved user config and lets explicit profile and bridge path override saved values", async () => {
+  it("falls back to saved user config and lets explicit profile override saved values", async () => {
     const { resolveCliCookieOptions } = await import("../src/cli/shared.js");
     const { readUserConfig } = await import("../src/lib/config/userConfig.js");
 
     vi.mocked(readUserConfig).mockResolvedValue({
       cookies: {
-        browser: "dia",
+        browser: "brave",
         profile: "Saved",
-        bridgePath: "/saved/bridge",
       },
     });
 
     await expect(
       resolveCliCookieOptions(
-        { profile: "Explicit", bridgePath: "/explicit/bridge" },
+        { profile: "Explicit" },
         { env: { XDG_CONFIG_HOME: "/tmp/xdg", INSTAGRAM_COOKIE_HEADER: "" } },
       ),
     ).resolves.toEqual({
-      browser: "dia",
+      browser: "brave",
       profile: "Explicit",
       cookieHeader: undefined,
       envCookieHeader: "",
-      bridgePath: "/explicit/bridge",
     } satisfies ResolveCookiesOptions);
     expect(readUserConfig).toHaveBeenCalledWith({
       env: { XDG_CONFIG_HOME: "/tmp/xdg", INSTAGRAM_COOKIE_HEADER: "" },
@@ -152,7 +147,6 @@ describe("resolveCliCookies", () => {
       profile: "Saved",
       cookieHeader: undefined,
       envCookieHeader: undefined,
-      bridgePath: undefined,
     });
   });
 });

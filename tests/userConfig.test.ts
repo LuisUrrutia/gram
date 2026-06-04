@@ -31,14 +31,11 @@ describe("user config", () => {
 
   it("parses and validates strict cookie-source metadata only", () => {
     expect(
-      parseUserConfig(
-        '{"cookies":{"browser":"chrome","profile":"Default","bridgePath":"/tmp/bridge"}}',
-      ),
+      parseUserConfig('{"cookies":{"browser":"chrome","profile":"Default"}}'),
     ).toEqual({
       cookies: {
         browser: "chrome",
         profile: "Default",
-        bridgePath: "/tmp/bridge",
       },
     });
 
@@ -55,6 +52,14 @@ describe("user config", () => {
     expect(() => validateUserConfig({ cookies: { browser: "opera" } })).toThrow(
       "Unsupported browser",
     );
+    expect(() => validateUserConfig({ cookies: { browser: "dia" } })).toThrow(
+      "Unsupported browser",
+    );
+    expect(() =>
+      validateUserConfig({
+        cookies: { browser: "chrome", bridgePath: "/tmp/bridge" },
+      }),
+    ).toThrow("Unknown field: cookies.bridgePath");
     expect(() =>
       validateUserConfig({
         cookies: { browser: "chrome", profileName: "Default" },
@@ -106,14 +111,14 @@ describe("user config", () => {
       {
         cookies: {
           browser: "brave",
-          bridgePath: "/tmp/bridge",
+          profile: "Default",
         },
       },
       { env, homeDir: "/home/alice" },
     );
 
     await expect(readFile(configPath, "utf8")).resolves.toBe(
-      '{\n  "cookies": {\n    "browser": "brave",\n    "bridgePath": "/tmp/bridge"\n  }\n}\n',
+      '{\n  "cookies": {\n    "browser": "brave",\n    "profile": "Default"\n  }\n}\n',
     );
   });
 });

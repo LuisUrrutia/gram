@@ -1,4 +1,3 @@
-import { resolveDiaCookieHeader } from "./diaBridge.js";
 import { resolveManualCookieHeader } from "./manual.js";
 import { resolveNodeSweetCookieHeader } from "./nodeSweetCookie.js";
 import type { ResolvedCookies, SupportedBrowser } from "./types.js";
@@ -8,7 +7,6 @@ export type ResolveCookiesOptions = {
   profile?: string | undefined;
   cookieHeader?: string | undefined;
   envCookieHeader?: string | undefined;
-  bridgePath?: string | undefined;
 };
 
 export async function resolveCookies(
@@ -33,10 +31,6 @@ export async function resolveCookies(
     throw new Error(
       "Provide --cookie-header, INSTAGRAM_COOKIE_HEADER, or --browser.",
     );
-  }
-
-  if (browser === "dia") {
-    return resolveDiaCookieHeader(options.profile, options.bridgePath);
   }
 
   return resolveNodeSweetCookieHeader(browser, options.profile);

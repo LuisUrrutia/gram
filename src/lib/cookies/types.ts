@@ -1,5 +1,4 @@
 export type SupportedBrowser =
-  | "dia"
   | "chrome"
   | "arc"
   | "brave"
@@ -23,10 +22,9 @@ export type CookieSource =
     }
   | {
       kind: "browser";
-      browser: Exclude<SupportedBrowser, "dia">;
+      browser: SupportedBrowser;
       profile?: string;
-    }
-  | { kind: "dia"; profile?: string; bridgePath?: string };
+    };
 
 export type ResolvedCookies = {
   header: string;

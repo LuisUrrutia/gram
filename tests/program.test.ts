@@ -291,7 +291,7 @@ describe("program help output", () => {
     expect(output).toContain("user config");
     expect(output).toContain("--browser");
     expect(output).toContain("--profile");
-    expect(output).toContain("--bridge-path");
+    expect(output).not.toContain("--bridge-path");
   });
 
   it("prints relationship command help", async () => {

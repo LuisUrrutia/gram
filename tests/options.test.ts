@@ -3,12 +3,14 @@ import { parseCliArgs } from "../src/cli/options.js";
 
 describe("CLI option parsing", () => {
   it("parses note set as live execution unless dry-run is present", () => {
-    expect(parseCliArgs(["note", "set", "hello", "--browser", "dia"])).toEqual({
+    expect(
+      parseCliArgs(["note", "set", "hello", "--browser", "chrome"]),
+    ).toEqual({
       kind: "note-set",
       options: {
         text: "hello",
         dryRun: false,
-        browser: "dia",
+        browser: "chrome",
         resolveWebTokens: false,
       },
     });
@@ -45,9 +47,13 @@ describe("CLI option parsing", () => {
   });
 
   it("rejects unsupported browsers", () => {
-    expect(() =>
-      parseCliArgs(["note", "set", "hello", "--browser", "opera"]),
-    ).toThrow("--browser must be one of");
+    for (const browser of ["opera", "dia"]) {
+      expect(() =>
+        parseCliArgs(["note", "set", "hello", "--browser", browser]),
+      ).toThrow(
+        "--browser must be one of: chrome, arc, brave, safari, firefox.",
+      );
+    }
   });
 
   it("parses setup with empty options", () => {
@@ -57,25 +63,22 @@ describe("CLI option parsing", () => {
     });
   });
 
-  it("parses setup with browser, profile, and bridge path", () => {
+  it("parses setup with browser and profile", () => {
     expect(
-      parseCliArgs([
-        "setup",
-        "--browser",
-        "chrome",
-        "--profile",
-        "Default",
-        "--bridge-path",
-        "/tmp/bridge",
-      ]),
+      parseCliArgs(["setup", "--browser", "chrome", "--profile", "Default"]),
     ).toEqual({
       kind: "setup",
       options: {
         browser: "chrome",
         profile: "Default",
-        bridgePath: "/tmp/bridge",
       },
     });
+  });
+
+  it("rejects removed bridge path options", () => {
+    expect(() =>
+      parseCliArgs(["setup", "--bridge-path", "/tmp/bridge"]),
+    ).toThrow("Unknown option '--bridge-path'");
   });
 
   it("parses setup help entrypoints", () => {
@@ -112,9 +115,9 @@ describe("CLI option parsing", () => {
   });
 
   it("parses whoami with browser cookie options", () => {
-    expect(parseCliArgs(["whoami", "--browser", "dia"])).toEqual({
+    expect(parseCliArgs(["whoami", "--browser", "arc"])).toEqual({
       kind: "whoami",
-      options: { browser: "dia" },
+      options: { browser: "arc" },
     });
   });
 
@@ -351,7 +354,7 @@ describe("CLI option parsing", () => {
         "12345",
         "--yes",
         "--browser",
-        "dia",
+        "brave",
         "--profile",
         "Default",
       ]),
@@ -360,7 +363,7 @@ describe("CLI option parsing", () => {
       options: {
         target: "12345",
         yes: true,
-        browser: "dia",
+        browser: "brave",
         profile: "Default",
       },
     });

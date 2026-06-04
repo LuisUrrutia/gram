@@ -108,11 +108,8 @@ function isSetupSource(
 function toUserConfig(source: SetupSource): UserConfig {
   return {
     cookies: {
-      browser: source.kind === "browser" ? source.browser : "dia",
+      browser: source.browser,
       ...(source.profile === undefined ? {} : { profile: source.profile }),
-      ...(source.kind === "dia" && source.bridgePath !== undefined
-        ? { bridgePath: source.bridgePath }
-        : {}),
     },
   };
 }
@@ -121,9 +118,6 @@ function formatSavedSource(config: UserConfig["cookies"]): string {
   const parts = [`browser: ${config.browser}`];
   if (config.profile !== undefined) {
     parts.push(`profile: ${config.profile}`);
-  }
-  if (config.bridgePath !== undefined) {
-    parts.push(`bridgePath: ${config.bridgePath}`);
   }
   return parts.join(" | ");
 }
@@ -173,8 +167,7 @@ function toBrowserName(source: ResolvedCookies["source"]): string {
 }
 
 function formatBrowserDisplayName(source: ResolvedCookies["source"]): string {
-  const browser = toBrowserName(source);
-  return browser === "dia" ? "Dia" : browser;
+  return toBrowserName(source);
 }
 
 function isRequiredSetupCookieName(

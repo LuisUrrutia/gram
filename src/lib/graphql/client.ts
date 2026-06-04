@@ -160,11 +160,6 @@ function describeCookieSource(cookies: ResolvedCookies): string {
   if (cookies.source.kind === "manual") {
     return cookies.source.sourceLabel;
   }
-  if (cookies.source.kind === "dia") {
-    return cookies.source.profile === undefined
-      ? "dia"
-      : `dia:${cookies.source.profile}`;
-  }
   return cookies.source.profile === undefined
     ? cookies.source.browser
     : `${cookies.source.browser}:${cookies.source.profile}`;

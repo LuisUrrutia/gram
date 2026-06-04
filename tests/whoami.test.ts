@@ -9,14 +9,14 @@ describe("whoami account lookup", () => {
         fullName: "Luis Urrutia",
         userId: "12345",
         engine: "web",
-        credentials: "dia",
+        credentials: "chrome",
       }),
     ).toBe(
       [
         "user: @luisurrutiaf (Luis Urrutia)",
         "user_id: 12345",
         "engine: web",
-        "credentials: dia",
+        "credentials: chrome",
       ].join("\n"),
     );
   });
@@ -107,7 +107,7 @@ describe("whoami account lookup", () => {
     const error = await fetchWhoami({
       cookieHeader: "sessionid=fake-session; csrftoken=fake-csrf",
       tokens: { sessionid: "fake-session", csrftoken: "fake-csrf" },
-      credentials: "dia",
+      credentials: "chrome",
       fetchImpl,
     }).catch((caught: unknown) => caught);
 

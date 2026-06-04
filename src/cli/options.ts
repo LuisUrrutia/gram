@@ -14,13 +14,11 @@ export type NoteSetOptions = {
   jazoest?: string;
   resolveWebTokens: boolean;
   userAgent?: string;
-  bridgePath?: string;
 };
 
 export type SetupOptions = {
   browser?: SupportedBrowser;
   profile?: string;
-  bridgePath?: string;
 };
 
 export type WhoamiOptions = {
@@ -28,7 +26,6 @@ export type WhoamiOptions = {
   profile?: string;
   cookieHeader?: string;
   userAgent?: string;
-  bridgePath?: string;
 };
 
 export type RelationshipListOptions = {
@@ -38,7 +35,6 @@ export type RelationshipListOptions = {
   profile?: string;
   cookieHeader?: string;
   userAgent?: string;
-  bridgePath?: string;
 };
 
 export type TimelineOptions = {
@@ -52,7 +48,6 @@ export type TimelineOptions = {
   profile?: string;
   cookieHeader?: string;
   userAgent?: string;
-  bridgePath?: string;
 };
 
 export type ProfileBioSetOptions = {
@@ -62,7 +57,6 @@ export type ProfileBioSetOptions = {
   profile?: string;
   cookieHeader?: string;
   userAgent?: string;
-  bridgePath?: string;
 };
 
 export type BlockedMutationOptions = {
@@ -72,7 +66,6 @@ export type BlockedMutationOptions = {
   profile?: string;
   cookieHeader?: string;
   userAgent?: string;
-  bridgePath?: string;
 };
 
 export type BlockedListOptions = {
@@ -80,7 +73,6 @@ export type BlockedListOptions = {
   profile?: string;
   cookieHeader?: string;
   userAgent?: string;
-  bridgePath?: string;
 };
 
 export type HelpTopic =
@@ -107,7 +99,6 @@ export type ParsedCommand =
   | { kind: "setup"; options: SetupOptions };
 
 const SUPPORTED_BROWSERS = new Set<SupportedBrowser>([
-  "dia",
   "chrome",
   "arc",
   "brave",
@@ -183,7 +174,6 @@ function parseNoteSetCommand(args: string[]): ParsedCommand {
       jazoest: { type: "string" },
       "resolve-web-tokens": { type: "boolean", default: false },
       "user-agent": { type: "string" },
-      "bridge-path": { type: "string" },
     },
   });
 
@@ -219,9 +209,6 @@ function parseNoteSetCommand(args: string[]): ParsedCommand {
       ...(values["user-agent"] === undefined
         ? {}
         : { userAgent: values["user-agent"] }),
-      ...(values["bridge-path"] === undefined
-        ? {}
-        : { bridgePath: values["bridge-path"] }),
     },
   };
 }
@@ -373,7 +360,6 @@ function parseRelationshipCommand(
       profile: { type: "string" },
       "cookie-header": { type: "string" },
       "user-agent": { type: "string" },
-      "bridge-path": { type: "string" },
     },
   });
 
@@ -398,9 +384,6 @@ function parseRelationshipCommand(
       ...(values["user-agent"] === undefined
         ? {}
         : { userAgent: values["user-agent"] }),
-      ...(values["bridge-path"] === undefined
-        ? {}
-        : { bridgePath: values["bridge-path"] }),
     },
   };
 }
@@ -426,7 +409,6 @@ function parseTimelineCommand(args: string[]): ParsedCommand {
       profile: { type: "string" },
       "cookie-header": { type: "string" },
       "user-agent": { type: "string" },
-      "bridge-path": { type: "string" },
     },
   });
 
@@ -462,7 +444,6 @@ function parseWhoamiCommand(args: string[]): ParsedCommand {
       profile: { type: "string" },
       "cookie-header": { type: "string" },
       "user-agent": { type: "string" },
-      "bridge-path": { type: "string" },
     },
   });
 
@@ -484,9 +465,6 @@ function parseWhoamiCommand(args: string[]): ParsedCommand {
       ...(values["user-agent"] === undefined
         ? {}
         : { userAgent: values["user-agent"] }),
-      ...(values["bridge-path"] === undefined
-        ? {}
-        : { bridgePath: values["bridge-path"] }),
     },
   };
 }
@@ -502,7 +480,6 @@ function parseSetupCommand(args: string[]): ParsedCommand {
     options: {
       browser: { type: "string" },
       profile: { type: "string" },
-      "bridge-path": { type: "string" },
     },
   });
 
@@ -518,9 +495,6 @@ function parseSetupCommand(args: string[]): ParsedCommand {
     options: {
       ...(browser === undefined ? {} : { browser }),
       ...(values.profile === undefined ? {} : { profile: values.profile }),
-      ...(values["bridge-path"] === undefined
-        ? {}
-        : { bridgePath: values["bridge-path"] }),
     },
   };
 }
@@ -538,7 +512,6 @@ function commonCookieOptions() {
     profile: { type: "string" },
     "cookie-header": { type: "string" },
     "user-agent": { type: "string" },
-    "bridge-path": { type: "string" },
   } as const;
 }
 
@@ -547,7 +520,6 @@ type CookieLikeValues = {
   profile?: string | undefined;
   "cookie-header"?: string | undefined;
   "user-agent"?: string | undefined;
-  "bridge-path"?: string | undefined;
 };
 
 function parseCookieLikeOptions(values: CookieLikeValues): {
@@ -555,7 +527,6 @@ function parseCookieLikeOptions(values: CookieLikeValues): {
   profile?: string;
   cookieHeader?: string;
   userAgent?: string;
-  bridgePath?: string;
 } {
   const browser =
     values.browser === undefined ? undefined : parseBrowser(values.browser);
@@ -568,9 +539,6 @@ function parseCookieLikeOptions(values: CookieLikeValues): {
     ...(values["user-agent"] === undefined
       ? {}
       : { userAgent: values["user-agent"] }),
-    ...(values["bridge-path"] === undefined
-      ? {}
-      : { bridgePath: values["bridge-path"] }),
   };
 }
 
@@ -606,6 +574,6 @@ function parseBrowser(value: string): SupportedBrowser {
     return value as SupportedBrowser;
   }
   throw new Error(
-    "--browser must be one of: dia, chrome, arc, brave, safari, firefox.",
+    "--browser must be one of: chrome, arc, brave, safari, firefox.",
   );
 }

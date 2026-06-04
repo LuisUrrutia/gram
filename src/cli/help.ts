@@ -62,11 +62,10 @@ Commands:
   help [command]     Show root or command-specific help
 
 Cookie options for read-only commands and confirmed private-web mutations:
-  --browser <dia|chrome|arc|brave|safari|firefox>  Load cookies from a browser source
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
   --profile <name>                                Browser profile name
   --cookie-header <header>                        Manual Cookie header (never printed)
   --user-agent <ua>                               User-Agent override
-  --bridge-path <path>                            DiaCookieBridge executable path
   -h, --help                                      Show help
 
 Environment:
@@ -84,9 +83,8 @@ Description:
   and save cookie-source metadata to the user config.
 
 Options:
-  --browser <dia|chrome|arc|brave|safari|firefox>  Limit detection to one browser source
+  --browser <chrome|arc|brave|safari|firefox>      Limit detection to one browser source
   --profile <name>                                Browser profile name
-  --bridge-path <path>                            DiaCookieBridge executable path
   -h, --help                                      Show this help`;
 }
 
@@ -102,7 +100,7 @@ Safety:
   Live sends auto-discover missing web tokens; dry-run never does.
 
 Options:
-  --browser <dia|chrome|arc|brave|safari|firefox>  Load cookies from a browser source
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
   --profile <name>                                Browser profile name
   --cookie-header <header>                        Manual Cookie header (never printed)
   --actor-id <id>                                 Instagram actor id override
@@ -112,7 +110,6 @@ Options:
   --jazoest <token>                               jazoest token override
   --resolve-web-tokens                            Force live web-token discovery; ignored by dry-run
   --user-agent <ua>                               User-Agent override
-  --bridge-path <path>                            DiaCookieBridge executable path
   --dry-run                                       Preview the note request without sending it
   -h, --help                                      Show this help
 
@@ -131,11 +128,10 @@ Description:
   Requires cookies containing at least sessionid. Cookie and token values are never printed.
 
 Options:
-  --browser <dia|chrome|arc|brave|safari|firefox>  Load cookies from a browser source
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
   --profile <name>                                Browser profile name
   --cookie-header <header>                        Manual Cookie header (never printed)
   --user-agent <ua>                               User-Agent override
-  --bridge-path <path>                            DiaCookieBridge executable path
   -h, --help                                      Show this help
 
 Environment:
@@ -166,11 +162,10 @@ Description:
 Options:
   --user <id|handle>                              Instagram user id or handle to inspect
   -n, --limit <count>                             Number of accounts to print, 1-100 (default: 20)
-  --browser <dia|chrome|arc|brave|safari|firefox>  Load cookies from a browser source
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
   --profile <name>                                Browser profile name
   --cookie-header <header>                        Manual Cookie header (never printed)
   --user-agent <ua>                               User-Agent override
-  --bridge-path <path>                            DiaCookieBridge executable path
   -h, --help                                      Show this help
 
 Environment:
@@ -199,11 +194,10 @@ Options:
   --full-captions                                 Print full captions instead of short previews
   --media-links                                   Print best-quality image/video URLs for each media item
   --verbose                                       Include raw media id, shortcode, and source for debugging
-  --browser <dia|chrome|arc|brave|safari|firefox>  Load cookies from a browser source
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
   --profile <name>                                Browser profile name
   --cookie-header <header>                        Manual Cookie header (never printed)
   --user-agent <ua>                               User-Agent override
-  --bridge-path <path>                            DiaCookieBridge executable path
   -h, --help                                      Show this help
 
 Environment:
@@ -224,11 +218,10 @@ Description:
 
 Options:
   --yes                                             Confirm the mutating profile bio update
-  --browser <dia|chrome|arc|brave|safari|firefox>  Load cookies from a browser source
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
   --profile <name>                                Browser profile name
   --cookie-header <header>                        Manual Cookie header (never printed)
   --user-agent <ua>                               User-Agent override
-  --bridge-path <path>                            DiaCookieBridge executable path
   -h, --help                                      Show this help
 
 Environment:
@@ -256,11 +249,10 @@ Usage:
 
 Options:
   --yes                                             Confirm block/unblock only
-  --browser <dia|chrome|arc|brave|safari|firefox>  Load cookies from a browser source
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
   --profile <name>                                Browser profile name
   --cookie-header <header>                        Manual Cookie header (never printed)
   --user-agent <ua>                               User-Agent override
-  --bridge-path <path>                            DiaCookieBridge executable path
   -h, --help                                      Show this help
 
 Environment:

@@ -101,7 +101,7 @@ describe("setup command", () => {
     );
   });
 
-  it("fails explicit Dia validation with safe cookie diagnostics", async () => {
+  it("fails explicit browser validation with safe cookie diagnostics", async () => {
     const { runSetup } = await import("../src/commands/setup.js");
     const { detectCookieSources } = await import(
       "../src/lib/cookies/detect.js"
@@ -111,12 +111,12 @@ describe("setup command", () => {
 
     vi.mocked(detectCookieSources).mockResolvedValue([
       {
-        candidate: { browser: "dia" },
+        candidate: { browser: "chrome" },
         cookies: {
           header:
             "sessionid=fake-session-one; sessionid=fake-session-two; csrftoken=fake-csrf",
           names: ["sessionid", "sessionid", "csrftoken"],
-          source: { kind: "dia" },
+          source: { kind: "browser", browser: "chrome" },
         },
       },
     ]);
@@ -127,13 +127,15 @@ describe("setup command", () => {
     );
 
     const error = await runSetup(
-      { browser: "dia" },
+      { browser: "chrome" },
       { env: { XDG_CONFIG_HOME: "/tmp/xdg" } },
     ).catch((caught: unknown) => caught);
 
     const message = String(error);
-    expect(message).toContain("Instagram cookie source dia did not validate");
-    expect(message).toContain("source: dia");
+    expect(message).toContain(
+      "Instagram cookie source chrome did not validate",
+    );
+    expect(message).toContain("source: chrome");
     expect(message).toContain("sessionid: present");
     expect(message).toContain("ds_user_id: missing");
     expect(message).toContain("csrftoken: present");
@@ -142,8 +144,8 @@ describe("setup command", () => {
     expect(message).toContain(
       "fallback skipped because ds_user_id cookie is missing",
     );
-    expect(message).toContain("Sign in to Instagram in Dia");
-    expect(message).toContain("re-run gram setup --browser dia");
+    expect(message).toContain("Sign in to Instagram in chrome");
+    expect(message).toContain("re-run gram setup --browser chrome");
     expect(message).not.toMatch(
       /fake-session-one|fake-session-two|fake-csrf|Cookie:|sessionid=fake|csrftoken=fake/i,
     );

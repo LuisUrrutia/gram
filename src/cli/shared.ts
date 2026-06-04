@@ -23,7 +23,6 @@ export type CliCookieOptions = {
   browser?: SupportedBrowser | undefined;
   profile?: string | undefined;
   cookieHeader?: string | undefined;
-  bridgePath?: string | undefined;
 };
 
 export async function resolveCliCookies(
@@ -42,7 +41,6 @@ export async function resolveCliCookieOptions(
     profile: options.profile,
     cookieHeader: options.cookieHeader,
     envCookieHeader: ctx.env.INSTAGRAM_COOKIE_HEADER,
-    bridgePath: options.bridgePath,
   } satisfies ResolveCookiesOptions;
 
   if (options.cookieHeader !== undefined) {
@@ -72,17 +70,12 @@ export async function resolveCliCookieOptions(
     profile: options.profile ?? userConfig.cookies.profile,
     cookieHeader: options.cookieHeader,
     envCookieHeader: ctx.env.INSTAGRAM_COOKIE_HEADER,
-    bridgePath: options.bridgePath ?? userConfig.cookies.bridgePath,
   };
 }
 
 export function formatCookieSourceLabel(source: CookieSource): string {
   if (source.kind === "manual") {
     return source.sourceLabel;
-  }
-
-  if (source.kind === "dia") {
-    return source.profile === undefined ? "dia" : `dia:${source.profile}`;
   }
 
   return source.profile === undefined

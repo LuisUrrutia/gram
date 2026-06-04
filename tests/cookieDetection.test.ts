@@ -9,7 +9,6 @@ import type { ResolvedCookies } from "../src/lib/cookies/types.js";
 describe("cookie source detection", () => {
   it("exports the supported detection order", () => {
     expect(supportedCookieSourceOrder).toEqual([
-      "dia",
       "chrome",
       "arc",
       "brave",
@@ -24,12 +23,11 @@ describe("cookie source detection", () => {
     );
 
     const detections = await detectCookieSources(
-      { profile: "Default", bridgePath: "/tmp/dia-bridge" },
+      { profile: "Default" },
       resolver,
     );
 
     expect(resolver.mock.calls.map(([candidate]) => candidate)).toEqual([
-      { browser: "dia", profile: "Default", bridgePath: "/tmp/dia-bridge" },
       { browser: "chrome", profile: "Default" },
       { browser: "arc", profile: "Default" },
       { browser: "brave", profile: "Default" },
@@ -38,18 +36,6 @@ describe("cookie source detection", () => {
     ]);
 
     expect(detections).toEqual([
-      {
-        candidate: {
-          browser: "dia",
-          profile: "Default",
-          bridgePath: "/tmp/dia-bridge",
-        },
-        cookies: resolvedCookies({
-          browser: "dia",
-          profile: "Default",
-          bridgePath: "/tmp/dia-bridge",
-        }),
-      },
       {
         candidate: { browser: "chrome", profile: "Default" },
         cookies: resolvedCookies({ browser: "chrome", profile: "Default" }),
@@ -85,7 +71,6 @@ describe("cookie source detection", () => {
     const detections = await detectCookieSources({}, resolver);
 
     expect(detections.map(({ candidate }) => candidate.browser)).toEqual([
-      "dia",
       "arc",
       "brave",
       "safari",
@@ -115,18 +100,6 @@ function resolvedCookies(candidate: CookieSourceCandidate): ResolvedCookies {
 function candidateToSource(
   candidate: CookieSourceCandidate,
 ): ResolvedCookies["source"] {
-  if (candidate.browser === "dia") {
-    return {
-      kind: "dia",
-      ...(candidate.profile === undefined
-        ? {}
-        : { profile: candidate.profile }),
-      ...(candidate.bridgePath === undefined
-        ? {}
-        : { bridgePath: candidate.bridgePath }),
-    };
-  }
-
   return {
     kind: "browser",
     browser: candidate.browser,

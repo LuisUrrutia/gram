@@ -4,7 +4,6 @@ import { dirname, join } from "node:path";
 import type { SupportedBrowser } from "../cookies/types.js";
 
 const SUPPORTED_BROWSERS = new Set<SupportedBrowser>([
-  "dia",
   "chrome",
   "arc",
   "brave",
@@ -27,7 +26,6 @@ export type UserConfig = {
   cookies: {
     browser: SupportedBrowser;
     profile?: string;
-    bridgePath?: string;
   };
 };
 
@@ -83,7 +81,7 @@ export function validateUserConfig(value: unknown): UserConfig {
     }
   }
 
-  const allowedCookieKeys = new Set(["browser", "profile", "bridgePath"]);
+  const allowedCookieKeys = new Set(["browser", "profile"]);
   for (const key of Object.keys(cookies)) {
     if (!allowedCookieKeys.has(key)) {
       throw new Error(`Unknown field: cookies.${key}`);
@@ -107,16 +105,10 @@ export function validateUserConfig(value: unknown): UserConfig {
     throw new Error("cookies.profile must be a string.");
   }
 
-  const bridgePath = cookies.bridgePath;
-  if (bridgePath !== undefined && typeof bridgePath !== "string") {
-    throw new Error("cookies.bridgePath must be a string.");
-  }
-
   return {
     cookies: {
       browser: browser as SupportedBrowser,
       ...(profile === undefined ? {} : { profile }),
-      ...(bridgePath === undefined ? {} : { bridgePath }),
     },
   };
 }

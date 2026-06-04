@@ -2,7 +2,6 @@ import { resolveCookies } from "./resolveCookies.js";
 import type { ResolvedCookies, SupportedBrowser } from "./types.js";
 
 export const supportedCookieSourceOrder = [
-  "dia",
   "chrome",
   "arc",
   "brave",
@@ -13,13 +12,11 @@ export const supportedCookieSourceOrder = [
 export type CookieSourceCandidate = {
   browser: SupportedBrowser;
   profile?: string;
-  bridgePath?: string;
 };
 
 export type CookieSourceDetectionOptions = {
   browser?: SupportedBrowser;
   profile?: string;
-  bridgePath?: string;
 };
 
 export type CookieSourceDetection = {
@@ -56,25 +53,21 @@ function buildCookieSourceCandidates(
   options: CookieSourceDetectionOptions,
 ): CookieSourceCandidate[] {
   if (options.browser !== undefined) {
-    return [
-      buildCandidate(options.browser, options.profile, options.bridgePath),
-    ];
+    return [buildCandidate(options.browser, options.profile)];
   }
 
   return supportedCookieSourceOrder.map((browser) =>
-    buildCandidate(browser, options.profile, options.bridgePath),
+    buildCandidate(browser, options.profile),
   );
 }
 
 function buildCandidate(
   browser: SupportedBrowser,
   profile?: string,
-  bridgePath?: string,
 ): CookieSourceCandidate {
   return {
     browser,
     ...(profile === undefined ? {} : { profile }),
-    ...(browser === "dia" && bridgePath !== undefined ? { bridgePath } : {}),
   };
 }
 

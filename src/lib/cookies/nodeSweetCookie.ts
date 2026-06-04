@@ -3,7 +3,7 @@ import type { Cookie, GetCookiesOptions } from "@steipete/sweet-cookie";
 import { parseCookieHeaderNames } from "./manual.js";
 import type { ResolvedCookies, SupportedBrowser } from "./types.js";
 
-type NodeSweetBrowser = Exclude<SupportedBrowser, "dia">;
+type NodeSweetBrowser = SupportedBrowser;
 
 function browserOptions(
   browser: NodeSweetBrowser,
