@@ -50,6 +50,18 @@ export type TimelineOptions = {
   userAgent?: string;
 };
 
+export type PostOptions = {
+  shortcodeOrUrl: string;
+  docId?: string;
+  fullCaption?: boolean;
+  mediaLinks?: boolean;
+  verbose?: boolean;
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+};
+
 export type ProfileBioSetOptions = {
   text: string;
   yes: boolean;
@@ -82,6 +94,7 @@ export type HelpTopic =
   | "following"
   | "followers"
   | "timeline"
+  | "post"
   | "profile"
   | "blocked";
 
@@ -91,6 +104,7 @@ export type ParsedCommand =
   | { kind: "following"; options: RelationshipListOptions }
   | { kind: "followers"; options: RelationshipListOptions }
   | { kind: "timeline"; options: TimelineOptions }
+  | { kind: "post"; options: PostOptions }
   | { kind: "profile-bio-set"; options: ProfileBioSetOptions }
   | { kind: "blocked-list"; options: BlockedListOptions }
   | { kind: "blocked-block"; options: BlockedMutationOptions }
@@ -135,6 +149,10 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
     return parseTimelineCommand([action, ...rest].filter(isDefined));
   }
 
+  if (resource === "post") {
+    return parsePostCommand([action, ...rest].filter(isDefined));
+  }
+
   if (resource === "profile") {
     return parseProfileCommand(action, rest);
   }
@@ -151,7 +169,7 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
 
   if (resource !== "note" || action !== "set") {
     throw new Error(
-      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram timeline, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
+      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram timeline, gram post <shortcode-or-url>, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
     );
   }
 
@@ -329,6 +347,7 @@ function parseHelpCommand(
     topic === "following" ||
     topic === "followers" ||
     topic === "timeline" ||
+    topic === "post" ||
     topic === "profile" ||
     topic === "blocked"
   ) {
@@ -424,6 +443,49 @@ function parseTimelineCommand(args: string[]): ParsedCommand {
       ...(values.after === undefined ? {} : { after: values.after }),
       ...(values["doc-id"] === undefined ? {} : { docId: values["doc-id"] }),
       ...(values["full-captions"] === true ? { fullCaptions: true } : {}),
+      ...(values["media-links"] === true ? { mediaLinks: true } : {}),
+      ...(values.verbose === true ? { verbose: true } : {}),
+      ...parseCookieLikeOptions(values),
+    },
+  };
+}
+
+function parsePostCommand(args: string[]): ParsedCommand {
+  if (args.includes("--help") || args.includes("-h")) {
+    return { kind: "help", topic: "post" };
+  }
+
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      "doc-id": { type: "string" },
+      "full-caption": { type: "boolean", default: false },
+      "media-links": { type: "boolean", default: false },
+      verbose: { type: "boolean", default: false },
+      browser: { type: "string" },
+      profile: { type: "string" },
+      "cookie-header": { type: "string" },
+      "user-agent": { type: "string" },
+    },
+  });
+
+  if (positionals.length !== 1) {
+    throw new Error(
+      "Expected command shape: gram post <shortcode-or-url> [options].",
+    );
+  }
+  const shortcodeOrUrl = positionals[0];
+  if (shortcodeOrUrl === undefined || shortcodeOrUrl.trim().length === 0) {
+    throw new Error("Post shortcode or URL cannot be empty.");
+  }
+
+  return {
+    kind: "post",
+    options: {
+      shortcodeOrUrl,
+      ...(values["doc-id"] === undefined ? {} : { docId: values["doc-id"] }),
+      ...(values["full-caption"] === true ? { fullCaption: true } : {}),
       ...(values["media-links"] === true ? { mediaLinks: true } : {}),
       ...(values.verbose === true ? { verbose: true } : {}),
       ...parseCookieLikeOptions(values),

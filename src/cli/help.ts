@@ -16,6 +16,9 @@ export function helpText(topic?: HelpTopic): string {
   if (topic === "timeline") {
     return timelineHelpText();
   }
+  if (topic === "post") {
+    return postHelpText();
+  }
   if (topic === "profile") {
     return profileHelpText();
   }
@@ -31,6 +34,7 @@ Usage:
   gram following [options]
   gram followers [options]
   gram timeline [options]
+  gram post <shortcode-or-url> [options]
   gram profile bio set <text> --yes [options]
   gram blocked list [options]
   gram blocked block <id|handle> --yes [options]
@@ -45,6 +49,7 @@ Safety:
   whoami only uses non-mutating Instagram GET requests.
   following/followers only use non-mutating Instagram GET requests.
   timeline uses read-only Instagram timeline requests and requires authenticated cookies containing sessionid.
+  post uses read-only Instagram post GraphQL requests and requires authenticated cookies containing sessionid.
   Private-web profile and blocked mutations require --yes and cookies containing sessionid plus csrftoken.
   blocked list is read-only but still requires authenticated cookies containing sessionid plus csrftoken.
 
@@ -54,6 +59,7 @@ Commands:
   following          List accounts the target user follows
   followers          List accounts following the target user
   timeline           List safe fields from the logged-in home timeline
+  post               Show safe details for one Instagram post or reel
   profile bio set    Update the logged-in profile biography
   blocked list       List blocked accounts for the logged-in user
   blocked block      Block an Instagram user id or handle
@@ -194,6 +200,34 @@ Options:
   --full-captions                                 Print full captions instead of short previews
   --media-links                                   Print best-quality image/video URLs for each media item
   --verbose                                       Include raw media id, shortcode, and source for debugging
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
+  --profile <name>                                Browser profile name
+  --cookie-header <header>                        Manual Cookie header (never printed)
+  --user-agent <ua>                               User-Agent override
+  -h, --help                                      Show this help
+
+Environment:
+  INSTAGRAM_COOKIE_HEADER                         Manual Cookie header fallback`;
+}
+
+function postHelpText(): string {
+  return `gram post
+
+Usage:
+  gram post <shortcode-or-url> [options]
+
+Description:
+  Show safe details for one Instagram post, reel, reels, or tv URL using read-only GraphQL requests.
+  Accepts raw shortcodes and Instagram URLs with /p/, /reel/, /reels/, or /tv/. Query strings and hashes are ignored.
+  Requires authenticated cookies containing at least sessionid. csrftoken is sent when present.
+  By default, output hides raw ids and media CDN URLs. Use --verbose for raw ids and --media-links for best image/video URLs.
+  Output never prints raw cookies, tokens, email, phone, profile image URLs, raw response JSON, or raw private-web payloads.
+
+Options:
+  --doc-id <id>                                   Primary post GraphQL doc_id override
+  --full-caption                                  Print full caption instead of a short preview
+  --media-links                                   Print best-quality image/video URLs and carousel entries
+  --verbose                                       Include raw post id and shortcode for debugging
   --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
   --profile <name>                                Browser profile name
   --cookie-header <header>                        Manual Cookie header (never printed)

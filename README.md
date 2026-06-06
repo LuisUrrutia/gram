@@ -1,6 +1,6 @@
 # Gram
 
-Gram is a TypeScript ESM CLI for working with the Instagram account you are already logged into. It can show account details, list relationships, read the home timeline, manage blocked accounts, set a Note, and update the profile bio.
+Gram is a TypeScript ESM CLI for working with the Instagram account you are already logged into. It can show account details, list relationships, read the home timeline, inspect one post or reel, manage blocked accounts, set a Note, and update the profile bio.
 
 The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>=22`. When built, linked, or installed from this repo, it exposes the `gram` bin from `dist/index.js`.
 
@@ -9,6 +9,7 @@ The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>
 - Reads the logged-in account with `whoami`.
 - Lists following and followers for the current account or a target user.
 - Prints safe fields from the logged-in home timeline.
+- Prints safe details for one Instagram post or reel.
 - Lists blocked accounts for the logged-in user.
 - Sets an Instagram Note, with `--dry-run` available for previews.
 - Updates the profile bio, blocks users, and unblocks users only after `--yes` confirmation.
@@ -43,7 +44,7 @@ The examples below use `gram` because that is the bin name after the package is 
 
 - `gram note set` sends a live mutation by default. Use `--dry-run` first unless you already mean to update the Note.
 - `gram profile bio set`, `gram blocked block`, and `gram blocked unblock` require `--yes`.
-- Read-only commands are `whoami`, `following`, `followers`, `timeline`, and `blocked list`.
+- Read-only commands are `whoami`, `following`, `followers`, `timeline`, `post`, and `blocked list`.
 - `blocked list` is read-only, but it still makes authenticated private-web requests.
 - Gram does not print raw cookies, session IDs, CSRF tokens, LSD tokens, `fb_dtsg`, `jazoest`, email, phone number, profile image URLs, raw response JSON, or raw private-web payloads.
 - Output keeps safe identity fields such as username, display name, user ID, and private or verified markers.
@@ -72,6 +73,7 @@ Read relationship or timeline data:
 gram following -n 20
 gram followers --user <handle> -n 20
 gram timeline -n 20
+gram post <shortcode-or-url>
 ```
 
 See blocked accounts:
@@ -104,6 +106,13 @@ gram timeline -n 20
 gram timeline --after '<cursor-from-previous-output>'
 ```
 
+Inspect one post or reel without printing media CDN URLs by default:
+
+```sh
+gram post <shortcode-or-url>
+gram post https://www.instagram.com/reel/<shortcode>/ --media-links
+```
+
 Preview a Note first. Remove `--dry-run` only when you mean to update the live Instagram Note:
 
 ```sh
@@ -126,6 +135,7 @@ gram whoami [options]
 gram following [options]
 gram followers [options]
 gram timeline [options]
+gram post <shortcode-or-url> [options]
 gram note set <text> [options]
 gram profile bio set <text> --yes [options]
 gram blocked list [options]
@@ -174,6 +184,18 @@ Useful options:
 - `--after <cursor>`
 - `--doc-id <id>`
 - `--full-captions`
+- `--media-links`
+- `--verbose`
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+
+### `gram post`
+
+Shows safe fields for one Instagram post or reel. It accepts a raw shortcode or an Instagram URL with `/p/`, `/reel/`, `/reels/`, or `/tv/`; query strings and hashes are ignored. By default it hides raw media IDs and media CDN URLs.
+
+Useful options:
+
+- `--doc-id <id>`
+- `--full-caption`
 - `--media-links`
 - `--verbose`
 - Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
