@@ -299,6 +299,52 @@ describe("CLI option parsing", () => {
     });
   });
 
+  it("parses post with raw shortcode and explicit display options", () => {
+    expect(
+      parseCliArgs([
+        "post",
+        "ABC123",
+        "--doc-id",
+        "doc-override",
+        "--cookie-header",
+        "sessionid=fake-session",
+        "--user-agent",
+        "fake-agent",
+        "--full-caption",
+        "--media-links",
+        "--verbose",
+      ]),
+    ).toEqual({
+      kind: "post",
+      options: {
+        shortcodeOrUrl: "ABC123",
+        docId: "doc-override",
+        cookieHeader: "sessionid=fake-session",
+        userAgent: "fake-agent",
+        fullCaption: true,
+        mediaLinks: true,
+        verbose: true,
+      },
+    });
+  });
+
+  it("parses post help and rejects missing or extra targets", () => {
+    expect(parseCliArgs(["help", "post"])).toEqual({
+      kind: "help",
+      topic: "post",
+    });
+    expect(parseCliArgs(["post", "--help"])).toEqual({
+      kind: "help",
+      topic: "post",
+    });
+    expect(() => parseCliArgs(["post"])).toThrow(
+      "gram post <shortcode-or-url> [options]",
+    );
+    expect(() => parseCliArgs(["post", "one", "two"])).toThrow(
+      "gram post <shortcode-or-url> [options]",
+    );
+  });
+
   it("rejects invalid timeline limits and positionals", () => {
     for (const limit of ["abc", "1.5", "0", "-1", "101"]) {
       expect(() => parseCliArgs(["timeline", "--limit", limit])).toThrow(

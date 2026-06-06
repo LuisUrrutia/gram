@@ -221,12 +221,160 @@ describe("program timeline command", () => {
   });
 });
 
+describe("program post command", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("prints mocked post output without secrets or media URLs by default", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      responseJson({
+        data: {
+          xdt_shortcode_media: {
+            id: "post-media-1",
+            shortcode: "ABC123",
+            taken_at_timestamp: 1710000000,
+            __typename: "GraphImage",
+            edge_media_preview_like: { count: 10 },
+            edge_media_to_comment: { count: 2 },
+            edge_media_to_caption: {
+              edges: [{ node: { text: "safe post caption" } }],
+            },
+            owner: {
+              id: "user-1",
+              username: "alice",
+              full_name: "Alice Example",
+              email: "secret@example.com",
+              phone_number: "+15555555555",
+              profile_pic_url: "https://example.com/private.jpg",
+            },
+            display_url: "https://cdn.example.com/post.jpg",
+          },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "post",
+        "https://www.instagram.com/reel/ABC123/?utm_source=fake#frag",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      "https://www.instagram.com/graphql/query",
+    );
+    const body = fetchImpl.mock.calls[0]?.[1]?.body;
+    if (!(body instanceof URLSearchParams)) {
+      throw new Error("Expected post request body.");
+    }
+    expect(body.get("fb_api_req_friendly_name")).toBe(
+      "PolarisPostActionLoadPostQueryQuery",
+    );
+    expect(JSON.parse(String(body.get("variables")))).toEqual({
+      shortcode: "ABC123",
+    });
+
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).not.toContain("post details");
+    expect(output).not.toContain("post details - 1 post");
+    expect(output).not.toContain("1. @alice");
+    expect(output.startsWith("@alice")).toBe(true);
+    expect(output).toContain("@alice (Alice Example)");
+    expect(output).toContain("caption: safe post caption");
+    expect(output).toContain("link: https://www.instagram.com/p/ABC123/");
+    expect(output).toContain("likes: 10 | comments: 2");
+    expect(output).not.toContain("post-media-1");
+    expect(output).not.toContain("cdn.example.com");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+    expect(output).not.toContain("secret@example.com");
+    expect(output).not.toContain("+15555555555");
+    expect(output).not.toContain("private.jpg");
+  });
+
+  it("prints media URLs and raw ids only with explicit post flags", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      responseJson({
+        data: {
+          shortcode_media: {
+            id: "api-media-1",
+            code: "MEDIA1",
+            user: { id: "user-media", username: "media_author" },
+            image_versions2: {
+              candidates: [
+                {
+                  url: "https://cdn.example.com/photo-small.jpg",
+                  width: 640,
+                  height: 800,
+                },
+                {
+                  url: "https://cdn.example.com/photo-large.jpg",
+                  width: 1440,
+                  height: 1800,
+                },
+              ],
+            },
+          },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "post",
+        "MEDIA1",
+        "--media-links",
+        "--verbose",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(0);
+
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain(
+      "media image: https://cdn.example.com/photo-large.jpg",
+    );
+    expect(output).toContain("raw: id: api-media-1 | code: MEDIA1");
+    expect(output).not.toContain("photo-small.jpg");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+  });
+
+  it("fails before network when post cookies lack sessionid", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchImpl);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    await expect(
+      run(["post", "ABC123", "--cookie-header", "csrftoken=fake-csrf"]),
+    ).resolves.toBe(1);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const output = String(error.mock.calls[0]?.[0]);
+    expect(output).toContain(
+      "Post lookup requires cookies containing sessionid.",
+    );
+    expect(output).toContain("gram help post");
+    expect(output).not.toContain("fake-csrf");
+  });
+});
+
 describe("program help output", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("prints root help with note, whoami, relationship, timeline, private-web, and setup commands", async () => {
+  it("prints root help with note, whoami, relationship, timeline, post, private-web, and setup commands", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
     await expect(run([], {})).resolves.toBe(0);
@@ -237,6 +385,7 @@ describe("program help output", () => {
     expect(output).toContain("gram following");
     expect(output).toContain("gram followers");
     expect(output).toContain("gram timeline");
+    expect(output).toContain("gram post <shortcode-or-url>");
     expect(output).toContain("gram profile bio set <text> --yes");
     expect(output).toContain("gram blocked list");
     expect(output).toContain("gram blocked block <id|handle> --yes");
@@ -257,6 +406,9 @@ describe("program help output", () => {
     );
     expect(output).toContain(
       "timeline uses read-only Instagram timeline requests",
+    );
+    expect(output).toContain(
+      "post uses read-only Instagram post GraphQL requests",
     );
     expect(output).toContain(
       "Private-web profile and blocked mutations require --yes",
@@ -328,6 +480,22 @@ describe("program help output", () => {
     expect(output).toContain("next-page command");
     expect(output).toContain("--doc-id <id>");
     expect(output).toContain("--full-captions");
+    expect(output).toContain("--media-links");
+    expect(output).toContain("--verbose");
+    expect(output).toContain("raw cookies, tokens");
+  });
+
+  it("prints post command help", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(run(["help", "post"], {})).resolves.toBe(0);
+
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("gram post <shortcode-or-url>");
+    expect(output).toContain("post, reel, reels, or tv URL");
+    expect(output).toContain("/p/");
+    expect(output).toContain("--doc-id <id>");
+    expect(output).toContain("--full-caption");
     expect(output).toContain("--media-links");
     expect(output).toContain("--verbose");
     expect(output).toContain("raw cookies, tokens");
@@ -1328,7 +1496,7 @@ describe("program failure output", () => {
 
     const output = String(error.mock.calls[0]?.[0]);
     expect(output).toContain(
-      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram timeline, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
+      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram timeline, gram post <shortcode-or-url>, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
     );
     expect(output).not.toContain("Explanation:");
     expect(output).toContain("gram help");

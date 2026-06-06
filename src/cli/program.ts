@@ -1,5 +1,6 @@
 import { runBlockedList, runBlockedMutation } from "../commands/blocked.js";
 import { runNoteSet } from "../commands/note.js";
+import { runPost } from "../commands/post.js";
 import { runProfileBioSet } from "../commands/profile.js";
 import { runRelationships } from "../commands/relationships.js";
 import { runSetup } from "../commands/setup.js";
@@ -39,6 +40,11 @@ export async function run(
 
     if (command.kind === "timeline") {
       await runTimeline(command.options, ctx);
+      return 0;
+    }
+
+    if (command.kind === "post") {
+      await runPost(command.options, ctx);
       return 0;
     }
 
@@ -100,6 +106,9 @@ function helpGuidance(argv: string[]): string {
   }
   if (command === "timeline") {
     return "Run `gram help timeline` for timeline usage, cookie requirements, pagination, and safety notes.";
+  }
+  if (command === "post") {
+    return "Run `gram help post` for post usage, cookie requirements, and safety notes.";
   }
   if (command === "profile") {
     return "Run `gram help profile` for profile bio usage, cookie requirements, and confirmation guidance.";
