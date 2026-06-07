@@ -1,4 +1,4 @@
-import type { RepliesOptions } from "../cli/options.js";
+import type { RepliesOptions } from "../cli/commandGrammar.js";
 import { type CliContext, resolveCliCookies } from "../cli/shared.js";
 import { extractCookieTokens } from "../lib/graphql/tokens.js";
 import {

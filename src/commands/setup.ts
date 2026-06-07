@@ -1,4 +1,4 @@
-import type { SetupOptions } from "../cli/options.js";
+import type { SetupOptions } from "../cli/commandGrammar.js";
 import { type CliContext, formatCookieSourceLabel } from "../cli/shared.js";
 import {
   resolveUserConfigPath,

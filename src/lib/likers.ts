@@ -4,28 +4,14 @@ import {
   INSTAGRAM_HOME_URL,
 } from "./constants.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
+import {
+  PRIVATE_WEB_BROWSER_HEADERS,
+  buildPrivateWebHeaders,
+  requestPrivateWebJson,
+} from "./privateWebRuntime.js";
 
 const POST_LIKERS_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
-
-const POST_LIKERS_BROWSER_HEADERS = {
-  "accept-language": "en-US,en;q=0.9",
-  priority: "u=1, i",
-  "sec-ch-prefers-color-scheme": "dark",
-  "sec-ch-ua": '"Not/A)Brand";v="99", "Chromium";v="148"',
-  "sec-ch-ua-full-version-list":
-    '"Not/A)Brand";v="99.0.0.0", "Chromium";v="148.0.7778.216"',
-  "sec-ch-ua-mobile": "?0",
-  "sec-ch-ua-model": '""',
-  "sec-ch-ua-platform": '"macOS"',
-  "sec-ch-ua-platform-version": '"26.5.0"',
-  "sec-fetch-dest": "empty",
-  "sec-fetch-mode": "cors",
-  "sec-fetch-site": "same-origin",
-  "x-asbd-id": "359341",
-  "x-ig-max-touch-points": "0",
-  "x-ig-www-claim": "0",
-} as const;
 
 const INSTAGRAM_SHORTCODE_ALPHABET =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -35,6 +21,8 @@ const SHORTCODE_ALPHABET_PATTERN = /^[A-Za-z0-9_-]+$/;
 const MEDIA_PK_PATTERN = /^\d+$/;
 const SUPPORTED_POST_PATHS = new Set(["p", "reel", "tv"]);
 const POST_LIKERS_DOC_ID = "24452425501069647";
+const POST_LIKERS_JSON_PARSE_ERROR_MESSAGE =
+  "Instagram likers GraphQL response was not valid JSON. Instagram may have returned an HTML login, checkpoint, or rate-limit page.";
 
 export type PostLiker = {
   userId: string;
@@ -94,16 +82,6 @@ export async function fetchPostLikers(
   return fetchPostLikersFromDocId(input, input.limit);
 }
 
-async function readPostLikersJson(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    throw new Error(
-      "Instagram likers GraphQL response was not valid JSON. Instagram may have returned an HTML login, checkpoint, or rate-limit page.",
-    );
-  }
-}
-
 export async function fetchAllPostLikers(
   input: FetchPostLikersInput,
 ): Promise<PostLikersResult> {
@@ -116,24 +94,17 @@ async function fetchPostLikersFromDocId(
 ): Promise<PostLikersResult> {
   validatePostLikersInputs(input);
 
-  const fetchImpl = input.fetchImpl ?? fetch;
-  const response = await fetchImpl(INSTAGRAM_GRAPHQL_ENDPOINT, {
+  const body = await requestPrivateWebJson({
+    endpoint: INSTAGRAM_GRAPHQL_ENDPOINT,
     method: "POST",
     headers: buildPostLikersHeaders(input),
     body: buildPostLikersBody(input),
+    fetchImpl: input.fetchImpl,
+    failureMessage: "Instagram likers GraphQL request",
+    jsonParseErrorMessage: POST_LIKERS_JSON_PARSE_ERROR_MESSAGE,
   });
 
-  if (!response.ok) {
-    throw new Error(
-      `Instagram likers GraphQL request failed with HTTP ${response.status}.`,
-    );
-  }
-
-  return parsePostLikersResult(
-    input.mediaId,
-    limit,
-    await readPostLikersJson(response),
-  );
+  return parsePostLikersResult(input.mediaId, limit, body);
 }
 
 export function formatPostLikers(result: PostLikersResult): string {
@@ -295,21 +266,18 @@ function parseInstagramPostUrl(input: string): string {
 function buildPostLikersHeaders(
   input: FetchPostLikersInput,
 ): Record<string, string> {
-  return {
+  return buildPrivateWebHeaders({
     accept: "*/*",
-    "content-type": "application/x-www-form-urlencoded",
-    cookie: input.cookieHeader,
-    ...POST_LIKERS_BROWSER_HEADERS,
+    contentType: "application/x-www-form-urlencoded",
+    cookieHeader: input.cookieHeader,
+    browserHeaders: PRIVATE_WEB_BROWSER_HEADERS,
     origin: "https://www.instagram.com",
     referer: INSTAGRAM_HOME_URL,
-    "user-agent": input.userAgent ?? POST_LIKERS_USER_AGENT,
-    "x-ig-app-id": DEFAULT_IG_APP_ID,
-    "x-requested-with": "XMLHttpRequest",
-    ...(input.tokens.csrftoken === undefined
-      ? {}
-      : { "x-csrftoken": input.tokens.csrftoken }),
-    ...(input.tokens.lsd === undefined ? {} : { "x-fb-lsd": input.tokens.lsd }),
-  };
+    userAgent: input.userAgent ?? POST_LIKERS_USER_AGENT,
+    tokens: input.tokens,
+    appId: DEFAULT_IG_APP_ID,
+    requestedWith: true,
+  });
 }
 
 function parsePostLikersResult(

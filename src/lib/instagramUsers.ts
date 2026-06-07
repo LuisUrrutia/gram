@@ -1,5 +1,9 @@
 import { DEFAULT_IG_APP_ID, INSTAGRAM_HOME_URL } from "./constants.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
+import {
+  buildPrivateWebHeaders,
+  requestPrivateWebJson,
+} from "./privateWebRuntime.js";
 
 const INSTAGRAM_WEB_PROFILE_INFO_ENDPOINT =
   "https://www.instagram.com/api/v1/users/web_profile_info/";
@@ -39,19 +43,17 @@ export async function fetchUserIdByUsername(
     throw new Error("Instagram username cannot be empty.");
   }
 
-  const fetchImpl = input.fetchImpl ?? fetch;
-  const response = await fetchImpl(buildUserResolutionUrl(username), {
-    method: "GET",
-    headers: buildUserResolutionHeaders(input),
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      `Could not resolve Instagram username: ${username} (HTTP ${response.status}).`,
-    );
-  }
-
-  const profile = parseProfileResolution(await response.json());
+  const profile = parseProfileResolution(
+    await requestPrivateWebJson({
+      endpoint: buildUserResolutionUrl(username),
+      method: "GET",
+      headers: buildUserResolutionHeaders(input),
+      ...(input.fetchImpl === undefined ? {} : { fetchImpl: input.fetchImpl }),
+      failureMessage: "Instagram username resolution GET",
+      httpErrorMessage: (status) =>
+        `Could not resolve Instagram username: ${username} (HTTP ${status}).`,
+    }),
+  );
   if (profile === undefined) {
     throw new Error(
       `Could not resolve Instagram username: ${username}. This profile has blocked the account querying this data.`,
@@ -69,17 +71,15 @@ function buildUserResolutionUrl(username: string): string {
 function buildUserResolutionHeaders(
   input: FetchUserIdByUsernameInput,
 ): Record<string, string> {
-  return {
+  return buildPrivateWebHeaders({
     accept: "*/*",
-    cookie: input.cookieHeader,
+    cookieHeader: input.cookieHeader,
+    tokens: input.tokens,
     referer: INSTAGRAM_HOME_URL,
-    "user-agent": input.userAgent ?? INSTAGRAM_USER_RESOLUTION_USER_AGENT,
-    "x-ig-app-id": DEFAULT_IG_APP_ID,
-    "x-requested-with": "XMLHttpRequest",
-    ...(input.tokens.csrftoken === undefined
-      ? {}
-      : { "x-csrftoken": input.tokens.csrftoken }),
-  };
+    userAgent: input.userAgent ?? INSTAGRAM_USER_RESOLUTION_USER_AGENT,
+    appId: DEFAULT_IG_APP_ID,
+    requestedWith: true,
+  });
 }
 
 function parseProfileResolution(

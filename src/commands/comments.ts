@@ -1,4 +1,4 @@
-import type { CommentsOptions } from "../cli/options.js";
+import type { CommentsOptions } from "../cli/commandGrammar.js";
 import { type CliContext, resolveCliCookies } from "../cli/shared.js";
 import {
   fetchComments,

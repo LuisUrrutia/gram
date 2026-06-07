@@ -1,4 +1,4 @@
-import type { PostOptions } from "../cli/options.js";
+import type { PostOptions } from "../cli/commandGrammar.js";
 import { type CliContext, resolveCliCookies } from "../cli/shared.js";
 import { extractCookieTokens } from "../lib/graphql/tokens.js";
 import { fetchPost, formatPost } from "../lib/post.js";

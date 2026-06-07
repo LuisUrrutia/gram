@@ -1,4 +1,4 @@
-import type { ProfileBioSetOptions } from "../cli/options.js";
+import type { ProfileBioSetOptions } from "../cli/commandGrammar.js";
 import { type CliContext, resolveCliCookies } from "../cli/shared.js";
 import { extractCookieTokens } from "../lib/graphql/tokens.js";
 import { updateProfileBio } from "../lib/profileEdit.js";

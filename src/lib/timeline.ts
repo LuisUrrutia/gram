@@ -11,6 +11,29 @@ import {
   encodeTimelineQueryBody,
 } from "./graphql/timelineQuery.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
+import {
+  PRIVATE_WEB_BROWSER_HEADERS,
+  buildPrivateWebHeaders,
+  requestPrivateWebJson,
+  requestPrivateWebText,
+} from "./privateWebRuntime.js";
+import {
+  extractSafeMediaLinks,
+  formatSafeMediaAuthor,
+  formatSafeMediaCaption,
+  formatSafeMediaLinks,
+  formatSafeMediaMetrics,
+  formatSafeMediaTimestamp,
+  formatWrappedSafeMediaField,
+  isSafeMediaRecord as isRecord,
+  readSafeMediaBoolean as readBoolean,
+  readSafeMediaIdentifier as readIdentifier,
+  readSafeMediaNumber as readNumber,
+  readSafeMediaPositiveNumber as readPositiveNumber,
+  readSafeMediaAuthor,
+  readSafeMediaCaption,
+  readSafeMediaString as readString,
+} from "./safeMediaPresentation.js";
 
 const TIMELINE_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
@@ -21,27 +44,6 @@ const TIMELINE_HOME_DOCUMENT_ACCEPT =
 const TIMELINE_HOME_JSON_SCRIPT_PATTERN =
   /<script\b[^>]*\btype=(?:"application\/json"|'application\/json')[^>]*>([\s\S]*?)<\/script>/gi;
 const TIMELINE_CARD_SEPARATOR = "----------------------------------------";
-const TIMELINE_CAPTION_PREVIEW_LENGTH = 280;
-const TIMELINE_WRAP_WIDTH = 88;
-
-const TIMELINE_BROWSER_HEADERS = {
-  "accept-language": "en-US,en;q=0.9",
-  priority: "u=1, i",
-  "sec-ch-prefers-color-scheme": "dark",
-  "sec-ch-ua": '"Not/A)Brand";v="99", "Chromium";v="148"',
-  "sec-ch-ua-full-version-list":
-    '"Not/A)Brand";v="99.0.0.0", "Chromium";v="148.0.7778.216"',
-  "sec-ch-ua-mobile": "?0",
-  "sec-ch-ua-model": '""',
-  "sec-ch-ua-platform": '"macOS"',
-  "sec-ch-ua-platform-version": '"26.5.0"',
-  "sec-fetch-dest": "empty",
-  "sec-fetch-mode": "cors",
-  "sec-fetch-site": "same-origin",
-  "x-asbd-id": "359341",
-  "x-ig-max-touch-points": "0",
-  "x-ig-www-claim": "0",
-} as const;
 
 export type TimelineSourceKind = "media" | "explore_story";
 
@@ -93,12 +95,6 @@ export type FormatTimelineOptions = {
   verbose?: boolean;
 };
 
-type TimelineMediaCandidate = {
-  url: string;
-  width: number;
-  height: number;
-};
-
 type TimelinePaginationQuery = {
   docId: string;
   friendlyName: string;
@@ -131,7 +127,6 @@ export async function fetchTimeline(
 ): Promise<TimelineResult> {
   validateTimelineInputs(input);
 
-  const fetchImpl = input.fetchImpl ?? fetch;
   const items: TimelineItem[] = [];
   let after = input.after;
   let pageInfo: TimelinePageInfo = { hasNextPage: false };
@@ -140,12 +135,7 @@ export async function fetchTimeline(
 
   while (items.length < input.limit) {
     const isHomepagePage = after === undefined;
-    const page = await fetchTimelinePage(
-      input,
-      after,
-      fetchImpl,
-      paginationQuery,
-    );
+    const page = await fetchTimelinePage(input, after, paginationQuery);
     items.push(...page.items);
     pageInfo = page.pageInfo;
 
@@ -280,11 +270,10 @@ function buildTimelineRequestBody(input: {
 async function fetchTimelinePage(
   input: FetchTimelineInput,
   after: string | undefined,
-  fetchImpl: typeof fetch,
   paginationQuery: TimelinePaginationQuery | undefined,
 ): Promise<TimelinePage> {
   if (after === undefined) {
-    return fetchTimelineHomePage(input, fetchImpl);
+    return fetchTimelineHomePage(input);
   }
 
   const prepared = prepareTimelineRequest({
@@ -296,19 +285,15 @@ async function fetchTimelinePage(
     ...(paginationQuery === undefined ? {} : { paginationQuery }),
     ...(input.userAgent === undefined ? {} : { userAgent: input.userAgent }),
   });
-  const response = await fetchImpl(prepared.endpoint, {
+  const body = await requestPrivateWebJson({
+    endpoint: prepared.endpoint,
     method: prepared.method,
     headers: prepared.headers,
     body: prepared.body,
+    fetchImpl: input.fetchImpl,
+    failureMessage: "Instagram timeline GraphQL",
   });
 
-  if (!response.ok) {
-    throw new Error(
-      `Instagram timeline GraphQL failed with HTTP ${response.status}.`,
-    );
-  }
-
-  const body: unknown = await response.json();
   if (isInstagramErrorEnvelope(body)) {
     throw new Error("Instagram timeline GraphQL returned errors.");
   }
@@ -318,20 +303,16 @@ async function fetchTimelinePage(
 
 async function fetchTimelineHomePage(
   input: FetchTimelineInput,
-  fetchImpl: typeof fetch,
 ): Promise<TimelinePage> {
-  const response = await fetchImpl(INSTAGRAM_HOME_URL, {
+  const html = await requestPrivateWebText({
+    endpoint: INSTAGRAM_HOME_URL,
     method: "GET",
     headers: buildTimelineHomeHeaders(input),
+    fetchImpl: input.fetchImpl,
+    failureMessage: "Instagram timeline homepage",
   });
 
-  if (!response.ok) {
-    throw new Error(
-      `Instagram timeline homepage failed with HTTP ${response.status}.`,
-    );
-  }
-
-  return parseTimelineHomePageHtml(await response.text());
+  return parseTimelineHomePageHtml(html);
 }
 
 export function parseTimelineHomePageHtml(html: string): TimelinePage {
@@ -361,40 +342,42 @@ function buildTimelineHeaders(input: {
   tokens: InstagramTokens;
   userAgent?: string;
 }): Record<string, string> {
-  return {
+  return buildPrivateWebHeaders({
     accept: "*/*",
-    "content-type": "application/x-www-form-urlencoded",
-    cookie: input.cookieHeader,
-    ...TIMELINE_BROWSER_HEADERS,
+    contentType: "application/x-www-form-urlencoded",
+    cookieHeader: input.cookieHeader,
     origin: "https://www.instagram.com",
     referer: INSTAGRAM_HOME_URL,
-    "user-agent": input.userAgent ?? TIMELINE_USER_AGENT,
-    "x-fb-friendly-name": TIMELINE_FRIENDLY_NAME,
-    "x-ig-app-id": DEFAULT_IG_APP_ID,
-    "x-requested-with": "XMLHttpRequest",
-    "x-root-field-name": TIMELINE_ROOT_FIELD_NAME,
-    ...(input.tokens.csrftoken === undefined
-      ? {}
-      : { "x-csrftoken": input.tokens.csrftoken }),
-  };
+    userAgent: input.userAgent ?? TIMELINE_USER_AGENT,
+    tokens: input.tokens,
+    appId: DEFAULT_IG_APP_ID,
+    requestedWith: true,
+    browserHeaders: {
+      ...PRIVATE_WEB_BROWSER_HEADERS,
+      "x-fb-friendly-name": TIMELINE_FRIENDLY_NAME,
+      "x-root-field-name": TIMELINE_ROOT_FIELD_NAME,
+    },
+  });
 }
 
 function buildTimelineHomeHeaders(input: {
   cookieHeader: string;
   userAgent?: string;
 }): Record<string, string> {
-  return {
+  return buildPrivateWebHeaders({
     accept: TIMELINE_HOME_DOCUMENT_ACCEPT,
-    cookie: input.cookieHeader,
+    cookieHeader: input.cookieHeader,
     referer: INSTAGRAM_HOME_URL,
-    "user-agent": input.userAgent ?? TIMELINE_USER_AGENT,
-    "sec-fetch-dest": "document",
-    "sec-fetch-mode": "navigate",
-    "sec-fetch-site": "none",
-    "sec-fetch-user": "?1",
-    "upgrade-insecure-requests": "1",
-    "accept-language": "en-US,en;q=0.9",
-  };
+    userAgent: input.userAgent ?? TIMELINE_USER_AGENT,
+    browserHeaders: {
+      "accept-language": "en-US,en;q=0.9",
+      "sec-fetch-dest": "document",
+      "sec-fetch-mode": "navigate",
+      "sec-fetch-site": "none",
+      "sec-fetch-user": "?1",
+      "upgrade-insecure-requests": "1",
+    },
+  });
 }
 
 function validateTimelineInputs(input: FetchTimelineInput): void {
@@ -607,8 +590,8 @@ function parseTimelineMedia(
     return undefined;
   }
 
-  const author = parseTimelineAuthor(media.user);
-  const captionText = readCaptionText(media.caption);
+  const author = readSafeMediaAuthor(media.user);
+  const captionText = readSafeMediaCaption(media);
   const code = readString(media, "code");
   const takenAt = readNumber(media, "taken_at");
   const mediaType = readNumber(media, "media_type");
@@ -635,105 +618,7 @@ function parseTimelineMedia(
 function parseTimelineMediaLinks(
   media: Record<string, unknown>,
 ): TimelineMediaLink[] {
-  const carouselMedia = Array.isArray(media.carousel_media)
-    ? media.carousel_media
-    : [];
-
-  if (carouselMedia.length > 0) {
-    return carouselMedia.flatMap((entry, index) =>
-      isRecord(entry) ? parseSingleTimelineMediaLinks(entry, index + 1) : [],
-    );
-  }
-
-  return parseSingleTimelineMediaLinks(media);
-}
-
-function parseSingleTimelineMediaLinks(
-  media: Record<string, unknown>,
-  carouselIndex?: number,
-): TimelineMediaLink[] {
-  const imageVersions = isRecord(media.image_versions2)
-    ? media.image_versions2
-    : undefined;
-  const imageCandidate =
-    imageVersions === undefined
-      ? undefined
-      : readBestTimelineMediaCandidate(imageVersions.candidates);
-  const videoCandidate = readBestTimelineMediaCandidate(media.video_versions);
-  const links: TimelineMediaLink[] = [];
-
-  if (imageCandidate !== undefined) {
-    links.push({
-      kind: "image",
-      url: imageCandidate.url,
-      width: imageCandidate.width,
-      height: imageCandidate.height,
-      ...(carouselIndex === undefined ? {} : { carouselIndex }),
-    });
-  }
-  if (videoCandidate !== undefined) {
-    links.push({
-      kind: "video",
-      url: videoCandidate.url,
-      width: videoCandidate.width,
-      height: videoCandidate.height,
-      ...(carouselIndex === undefined ? {} : { carouselIndex }),
-    });
-  }
-
-  return links;
-}
-
-function readBestTimelineMediaCandidate(
-  value: unknown,
-): TimelineMediaCandidate | undefined {
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
-
-  let best: TimelineMediaCandidate | undefined;
-  for (const candidate of value) {
-    if (!isRecord(candidate)) {
-      continue;
-    }
-
-    const url = readString(candidate, "url");
-    const width = readPositiveNumber(candidate, "width");
-    const height = readPositiveNumber(candidate, "height");
-    if (url === undefined || width === undefined || height === undefined) {
-      continue;
-    }
-
-    if (best === undefined || width * height > best.width * best.height) {
-      best = { url, width, height };
-    }
-  }
-
-  return best;
-}
-
-function parseTimelineAuthor(value: unknown): TimelineAuthor | undefined {
-  if (!isRecord(value)) {
-    return undefined;
-  }
-
-  const userId = readIdentifier(value, ["id", "pk", "pk_id", "user_id"]);
-  const username = readString(value, "username");
-  if (userId === undefined || username === undefined) {
-    return undefined;
-  }
-
-  const fullName = readString(value, "full_name");
-  const isPrivate = readBoolean(value, "is_private");
-  const isVerified = readBoolean(value, "is_verified");
-
-  return {
-    userId,
-    username,
-    ...(fullName === undefined ? {} : { fullName }),
-    ...(isPrivate === undefined ? {} : { isPrivate }),
-    ...(isVerified === undefined ? {} : { isVerified }),
-  };
+  return extractSafeMediaLinks(media, { requireDimensions: true });
 }
 
 function parseTimelinePageInfo(value: unknown): TimelinePageInfo {
@@ -759,20 +644,22 @@ function formatTimelineItem(
   index: number,
   options: FormatTimelineOptions,
 ): string {
-  const author = formatTimelineAuthor(item.author);
+  const author = formatSafeMediaAuthor(item.author);
   const lines = [`${index + 1}. ${author}`];
-  const caption = formatTimelineCaption(item.captionText, options);
+  const caption = formatSafeMediaCaption(item.captionText, {
+    fullCaption: options.fullCaptions === true,
+  });
   const link = formatTimelineLink(item);
   const metadata = formatTimelineMetadata(item);
 
   if (caption !== undefined) {
-    lines.push(...formatWrappedField("caption: ", caption));
+    lines.push(...formatWrappedSafeMediaField("caption: ", caption));
   }
   if (link !== undefined) {
     lines.push(`   link: ${link}`);
   }
   if (options.mediaLinks === true) {
-    lines.push(...formatTimelineMediaLinks(item));
+    lines.push(...formatSafeMediaLinks(item.mediaLinks));
   }
   if (metadata.length > 0) {
     lines.push(`   ${metadata}`);
@@ -784,80 +671,17 @@ function formatTimelineItem(
   return lines.join("\n");
 }
 
-function formatTimelineAuthor(author: TimelineAuthor | undefined): string {
-  if (author === undefined) {
-    return "@unknown";
-  }
-
-  const name =
-    author.fullName === undefined || author.fullName.length === 0
-      ? `@${author.username}`
-      : `@${author.username} (${author.fullName})`;
-  const markers = [
-    author.isPrivate === true ? "[private]" : undefined,
-    author.isVerified === true ? "[verified]" : undefined,
-  ].filter((marker): marker is string => marker !== undefined);
-  return markers.length === 0 ? name : `${name} ${markers.join(" ")}`;
-}
-
-function formatTimelineMetrics(item: TimelineItem): string {
-  const metrics = [
-    item.likeCount === undefined ? undefined : `likes: ${item.likeCount}`,
-    item.commentCount === undefined
-      ? undefined
-      : `comments: ${item.commentCount}`,
-  ].filter((metric): metric is string => metric !== undefined);
-  return metrics.join(" | ");
-}
-
-function formatTimelineCaption(
-  captionText: string | undefined,
-  options: FormatTimelineOptions,
-): string | undefined {
-  if (captionText === undefined) {
-    return undefined;
-  }
-
-  const normalized = captionText.replace(/\s+/g, " ").trim();
-  if (
-    options.fullCaptions === true ||
-    normalized.length <= TIMELINE_CAPTION_PREVIEW_LENGTH
-  ) {
-    return normalized;
-  }
-
-  return `${normalized
-    .slice(0, TIMELINE_CAPTION_PREVIEW_LENGTH - 3)
-    .trimEnd()}...`;
-}
-
 function formatTimelineLink(item: TimelineItem): string | undefined {
   return item.code === undefined
     ? undefined
     : `https://www.instagram.com/p/${encodeURIComponent(item.code)}/`;
 }
 
-function formatTimelineMediaLinks(item: TimelineItem): string[] {
-  if (item.mediaLinks === undefined || item.mediaLinks.length === 0) {
-    return [];
-  }
-
-  return item.mediaLinks.map(
-    (link) => `   ${formatTimelineMediaLinkLabel(link)}: ${link.url}`,
-  );
-}
-
-function formatTimelineMediaLinkLabel(link: TimelineMediaLink): string {
-  return link.carouselIndex === undefined
-    ? `media ${link.kind}`
-    : `carousel ${link.carouselIndex} ${link.kind}`;
-}
-
 function formatTimelineMetadata(item: TimelineItem): string {
   return [
     item.productType ?? formatTimelineSourceLabel(item.source),
-    formatTimelineMetrics(item),
-    formatTimelineTimestamp(item.takenAt),
+    formatSafeMediaMetrics(item),
+    formatSafeMediaTimestamp(item.takenAt),
   ]
     .filter((entry): entry is string => entry !== undefined && entry.length > 0)
     .join(" | ");
@@ -865,26 +689,6 @@ function formatTimelineMetadata(item: TimelineItem): string {
 
 function formatTimelineSourceLabel(source: TimelineSourceKind): string {
   return source === "explore_story" ? "explore" : "feed";
-}
-
-function formatTimelineTimestamp(
-  takenAt: number | undefined,
-): string | undefined {
-  if (takenAt === undefined) {
-    return undefined;
-  }
-
-  const date = new Date(takenAt * 1000);
-  if (Number.isNaN(date.getTime())) {
-    return undefined;
-  }
-
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  const hour = String(date.getUTCHours()).padStart(2, "0");
-  const minute = String(date.getUTCMinutes()).padStart(2, "0");
-  return `${year}-${month}-${day} ${hour}:${minute} UTC`;
 }
 
 function formatTimelineRawMetadata(item: TimelineItem): string {
@@ -915,96 +719,4 @@ function formatTimelineNextPageHint(pageInfo: TimelinePageInfo): string[] {
 
 function formatShellArg(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
-}
-
-function formatWrappedField(prefix: string, value: string): string[] {
-  const width = TIMELINE_WRAP_WIDTH - prefix.length - 3;
-  return wrapText(value, width).map((line, index) =>
-    index === 0
-      ? `   ${prefix}${line}`
-      : `   ${" ".repeat(prefix.length)}${line}`,
-  );
-}
-
-function wrapText(value: string, width: number): string[] {
-  const words = value.split(" ");
-  const lines: string[] = [];
-  let current = "";
-
-  for (const word of words) {
-    if (current.length === 0) {
-      current = word;
-      continue;
-    }
-    if (current.length + 1 + word.length > width) {
-      lines.push(current);
-      current = word;
-      continue;
-    }
-    current = `${current} ${word}`;
-  }
-
-  if (current.length > 0) {
-    lines.push(current);
-  }
-
-  return lines.length === 0 ? [""] : lines;
-}
-
-function readCaptionText(value: unknown): string | undefined {
-  return isRecord(value) ? readString(value, "text") : undefined;
-}
-
-function readString(
-  record: Record<string, unknown>,
-  field: string,
-): string | undefined {
-  const value = record[field];
-  return typeof value === "string" && value.length > 0 ? value : undefined;
-}
-
-function readNumber(
-  record: Record<string, unknown>,
-  field: string,
-): number | undefined {
-  const value = record[field];
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : undefined;
-}
-
-function readPositiveNumber(
-  record: Record<string, unknown>,
-  field: string,
-): number | undefined {
-  const value = readNumber(record, field);
-  return value === undefined || value <= 0 ? undefined : value;
-}
-
-function readBoolean(
-  record: Record<string, unknown>,
-  field: string,
-): boolean | undefined {
-  const value = record[field];
-  return typeof value === "boolean" ? value : undefined;
-}
-
-function readIdentifier(
-  record: Record<string, unknown>,
-  fields: string[],
-): string | undefined {
-  for (const field of fields) {
-    const value = record[field];
-    if (typeof value === "string" && value.length > 0) {
-      return value;
-    }
-    if (typeof value === "number" && Number.isFinite(value)) {
-      return String(value);
-    }
-  }
-  return undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

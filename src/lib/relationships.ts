@@ -4,6 +4,12 @@ import {
   INSTAGRAM_HOME_URL,
 } from "./constants.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
+import {
+  PRIVATE_WEB_BROWSER_HEADERS,
+  buildPrivateWebHeaders,
+  requestPrivateWebJson,
+  selectPrivateWebFetch,
+} from "./privateWebRuntime.js";
 
 const RELATIONSHIP_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
@@ -11,25 +17,6 @@ const RELATIONSHIP_USER_AGENT =
 const RELATIONSHIP_PAGE_SIZE = 12;
 const RELATIONSHIP_DETAILS_UNAVAILABLE_MESSAGE =
   "details unavailable: profile may be private, blocked, or inaccessible.";
-
-const RELATIONSHIP_BROWSER_HEADERS = {
-  "accept-language": "en-US,en;q=0.9",
-  priority: "u=1, i",
-  "sec-ch-prefers-color-scheme": "dark",
-  "sec-ch-ua": '"Not/A)Brand";v="99", "Chromium";v="148"',
-  "sec-ch-ua-full-version-list":
-    '"Not/A)Brand";v="99.0.0.0", "Chromium";v="148.0.7778.216"',
-  "sec-ch-ua-mobile": "?0",
-  "sec-ch-ua-model": '""',
-  "sec-ch-ua-platform": '"macOS"',
-  "sec-ch-ua-platform-version": '"26.5.0"',
-  "sec-fetch-dest": "empty",
-  "sec-fetch-mode": "cors",
-  "sec-fetch-site": "same-origin",
-  "x-asbd-id": "359341",
-  "x-ig-max-touch-points": "0",
-  "x-ig-www-claim": "0",
-} as const;
 
 export type RelationshipKind = "following" | "followers";
 
@@ -81,7 +68,7 @@ export async function fetchRelationships(
 ): Promise<RelationshipList> {
   validateRelationshipInputs(input);
 
-  const fetchImpl = input.fetchImpl ?? fetch;
+  const fetchImpl = selectPrivateWebFetch(input);
   const users: RelationshipUser[] = [];
   let maxId: string | undefined;
 
@@ -177,18 +164,15 @@ async function fetchRelationshipPage(
   maxId: string | undefined,
   fetchImpl: typeof fetch,
 ): Promise<RelationshipPage> {
-  const response = await fetchImpl(buildRelationshipUrl(input, count, maxId), {
-    method: "GET",
-    headers: buildRelationshipHeaders(input),
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      `Instagram relationship GET failed with HTTP ${response.status}.`,
-    );
-  }
-
-  return parseRelationshipPage(await response.json());
+  return parseRelationshipPage(
+    await requestPrivateWebJson({
+      endpoint: buildRelationshipUrl(input, count, maxId),
+      method: "GET",
+      headers: buildRelationshipHeaders(input),
+      fetchImpl,
+      failureMessage: "Instagram relationship GET",
+    }),
+  );
 }
 
 function buildRelationshipUrl(
@@ -212,18 +196,16 @@ function buildRelationshipUrl(
 function buildRelationshipHeaders(
   input: FetchRelationshipsInput,
 ): Record<string, string> {
-  return {
+  return buildPrivateWebHeaders({
     accept: "*/*",
-    cookie: input.cookieHeader,
-    ...RELATIONSHIP_BROWSER_HEADERS,
+    cookieHeader: input.cookieHeader,
+    tokens: input.tokens,
+    browserHeaders: PRIVATE_WEB_BROWSER_HEADERS,
     referer: INSTAGRAM_HOME_URL,
-    "user-agent": input.userAgent ?? RELATIONSHIP_USER_AGENT,
-    "x-ig-app-id": DEFAULT_IG_APP_ID,
-    "x-requested-with": "XMLHttpRequest",
-    ...(input.tokens.csrftoken === undefined
-      ? {}
-      : { "x-csrftoken": input.tokens.csrftoken }),
-  };
+    userAgent: input.userAgent ?? RELATIONSHIP_USER_AGENT,
+    appId: DEFAULT_IG_APP_ID,
+    requestedWith: true,
+  });
 }
 
 function parseRelationshipPage(body: unknown): RelationshipPage {

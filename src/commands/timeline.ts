@@ -1,4 +1,4 @@
-import type { TimelineOptions } from "../cli/options.js";
+import type { TimelineOptions } from "../cli/commandGrammar.js";
 import { type CliContext, resolveCliCookies } from "../cli/shared.js";
 import { extractCookieTokens } from "../lib/graphql/tokens.js";
 import { fetchTimeline, formatTimeline } from "../lib/timeline.js";

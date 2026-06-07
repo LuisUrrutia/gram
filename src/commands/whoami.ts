@@ -1,4 +1,4 @@
-import type { WhoamiOptions } from "../cli/options.js";
+import type { WhoamiOptions } from "../cli/commandGrammar.js";
 import {
   type CliContext,
   formatCookieSourceLabel,

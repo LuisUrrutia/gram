@@ -1,4 +1,4 @@
-import type { LikersOptions } from "../cli/options.js";
+import type { LikersOptions } from "../cli/commandGrammar.js";
 import { type CliContext, resolveCliCookies } from "../cli/shared.js";
 import { DEFAULT_USER_AGENT } from "../lib/constants.js";
 import {
