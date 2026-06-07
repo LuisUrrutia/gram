@@ -13,6 +13,9 @@ export function helpText(topic?: HelpTopic): string {
   if (topic === "following" || topic === "followers") {
     return relationshipHelpText(topic);
   }
+  if (topic === "likers") {
+    return likersHelpText();
+  }
   if (topic === "timeline") {
     return timelineHelpText();
   }
@@ -33,6 +36,7 @@ Usage:
   gram whoami [options]
   gram following [options]
   gram followers [options]
+  gram likers <post-url-or-shortcode> [options]
   gram timeline [options]
   gram post <shortcode-or-url> [options]
   gram profile bio set <text> --yes [options]
@@ -48,6 +52,7 @@ Safety:
   Live sends auto-discover missing web tokens; dry-run never does.
   whoami only uses non-mutating Instagram GET requests.
   following/followers only use non-mutating Instagram GET requests.
+  likers uses read-only Instagram web GraphQL requests and requires a post URL or shortcode.
   timeline uses read-only Instagram timeline requests and requires authenticated cookies containing sessionid.
   post uses read-only Instagram post GraphQL requests and requires authenticated cookies containing sessionid.
   Private-web profile and blocked mutations require --yes and cookies containing sessionid plus csrftoken.
@@ -58,6 +63,7 @@ Commands:
   whoami             Show the logged-in Instagram account
   following          List accounts the target user follows
   followers          List accounts following the target user
+  likers             List accounts that liked one media item
   timeline           List safe fields from the logged-in home timeline
   post               Show safe details for one Instagram post or reel
   profile bio set    Update the logged-in profile biography
@@ -176,6 +182,36 @@ Options:
 
 Environment:
    INSTAGRAM_COOKIE_HEADER                         Manual Cookie header fallback`;
+}
+
+function likersHelpText(): string {
+  return `gram likers
+
+Usage:
+  gram likers <post-url-or-shortcode> [options]
+
+Description:
+  List safe identity fields for accounts that liked one Instagram media item.
+  Requires authenticated cookies containing at least sessionid. csrftoken is sent when present.
+  Accepts canonical https://www.instagram.com/p/<shortcode>/, /reel/<shortcode>/, /tv/<shortcode>/, or a bare shortcode.
+  Long share-style URL tokens in supported Instagram post URLs are normalized to the canonical shortcode prefix.
+  Gram uses Instagram's current /api/graphql doc_id likers transport with the numeric media PK.
+  -n limits the number of likers displayed from the current response unless --all is used.
+  --all requests the current doc_id likers response once and prints every parsed liker it returns.
+  --after remains unsupported because this doc_id has no verified cursor. Bare long share tokens are rejected before network. Output includes only safe identity fields and never prints the post URL, shortcode, media PK, raw cookies, tokens, email, phone, profile image URLs, or raw response JSON.
+
+Options:
+  -n, --limit <count>                             Number of likers to print, 1-100 (default: 20)
+  --after <cursor>                                Unsupported for likers; no verified doc_id cursor exists
+  --all                                           Print every liker returned by one doc_id response
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
+  --profile <name>                                Browser profile name
+  --cookie-header <header>                        Manual Cookie header (never printed)
+  --user-agent <ua>                               User-Agent override
+  -h, --help                                      Show this help
+
+Environment:
+  INSTAGRAM_COOKIE_HEADER                         Manual Cookie header fallback`;
 }
 
 function timelineHelpText(): string {

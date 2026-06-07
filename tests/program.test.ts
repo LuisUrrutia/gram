@@ -144,7 +144,7 @@ describe("program timeline command", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://www.instagram.com/");
     expect(fetchImpl.mock.calls[1]?.[0]).toBe(
-      "https://www.instagram.com/graphql/query",
+      "https://www.instagram.com/graphql/query/",
     );
     const secondBody = fetchImpl.mock.calls[1]?.[1]?.body;
     if (!(secondBody instanceof URLSearchParams)) {
@@ -267,7 +267,7 @@ describe("program post command", () => {
 
     expect(fetchImpl).toHaveBeenCalledOnce();
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      "https://www.instagram.com/graphql/query",
+      "https://www.instagram.com/graphql/query/",
     );
     const body = fetchImpl.mock.calls[0]?.[1]?.body;
     if (!(body instanceof URLSearchParams)) {
@@ -369,6 +369,314 @@ describe("program post command", () => {
   });
 });
 
+describe("program likers command", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("prints command-specific likers help", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(run(["help", "likers"], {})).resolves.toBe(0);
+
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]?.[0]).toContain("gram likers");
+    expect(log.mock.calls[0]?.[0]).toContain("<post-url-or-shortcode>");
+    expect(log.mock.calls[0]?.[0]).toContain("-n, --limit <count>");
+    expect(log.mock.calls[0]?.[0]).toContain("--after <cursor>");
+    expect(log.mock.calls[0]?.[0]).toContain("--all");
+    expect(log.mock.calls[0]?.[0]).toContain(
+      "prints every parsed liker it returns",
+    );
+    expect(log.mock.calls[0]?.[0]).toContain(
+      "--after remains unsupported because this doc_id has no verified cursor",
+    );
+  });
+
+  it("prints likers help from the command flag", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(run(["likers", "--help"], {})).resolves.toBe(0);
+
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]?.[0]).toContain("gram likers");
+    expect(log.mock.calls[0]?.[0]).toContain("<post-url-or-shortcode>");
+  });
+
+  it("bootstraps web tokens, posts likers doc_id, and keeps the output safe", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(responseText(likersHomePageHtml()))
+      .mockResolvedValueOnce(
+        responseJson({
+          data: {
+            xdt_api__v1__likes__media_id__likers: {
+              count: 2,
+              users: [
+                {
+                  id: 12345,
+                  username: "alice",
+                  full_name: "Alice Example",
+                  is_private: false,
+                  is_verified: true,
+                  profile_pic_url: "https://example.com/private.jpg",
+                },
+              ],
+            },
+          },
+          follow_ranking_token: "ignored-token",
+        }),
+      );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "likers",
+        "https://www.instagram.com/p/DYj22UUMMYZ/",
+        "--limit",
+        "1",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://www.instagram.com/");
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe("GET");
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe(
+      "https://www.instagram.com/api/graphql",
+    );
+    const body = readGraphQlBody(fetchImpl, 1);
+    expect(body.get("doc_id")).toBe("24452425501069647");
+    expect(body.get("variables")).toBe(
+      JSON.stringify({ id: "3901202929409902105" }),
+    );
+    expect(body.get("lsd")).toBe("fake-lsd");
+    expect(body.get("fb_dtsg")).toBe("fake-fb-dtsg");
+    expect(body.get("jazoest")).toBe("fake-jazoest");
+    expect(body.has("query_hash")).toBe(false);
+    expect(readGraphQlVariables(fetchImpl, 1)).not.toHaveProperty("shortcode");
+    expect(fetchImpl.mock.calls[1]?.[1]?.headers).toMatchObject({
+      "x-fb-lsd": "fake-lsd",
+    });
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain(
+      "@alice (Alice Example) user_id: 12345 [verified]",
+    );
+    expect(output).not.toContain("To get more likers");
+    expect(output).not.toContain("--after");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+    expect(output).not.toContain("private.jpg");
+    expect(output).not.toContain("ignored-token");
+    expect(output).not.toContain("https://www.instagram.com/p/DYj22UUMMYZ/");
+    expect(output).not.toContain("DYj22UUMMYZ");
+    expect(output).not.toContain("3901202929409902105");
+    expect(output).not.toContain("post likers");
+  });
+
+  it("rejects likers --after before token bootstrap or GraphQL POST", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchImpl);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "likers",
+        "DYj22UUMMYZ",
+        "--after",
+        "cursor-2",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(1);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const output = String(error.mock.calls[0]?.[0]);
+    expect(output).toContain(
+      "Instagram likers cursor pagination is not supported by the current doc_id transport.",
+    );
+    expect(output).not.toContain("cursor-2");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+    expect(output).not.toContain("DYj22UUMMYZ");
+  });
+
+  it("prints all likers from one doc_id response even when a lower limit is passed", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(responseText(likersHomePageHtml()))
+      .mockResolvedValueOnce(
+        responseJson({
+          data: {
+            xdt_api__v1__likes__media_id__likers: {
+              count: 2,
+              users: [
+                {
+                  id: 12345,
+                  username: "alice",
+                  full_name: "Alice Example",
+                  is_private: false,
+                  is_verified: true,
+                  profile_pic_url: "https://example.com/private.jpg",
+                  email: "secret@example.com",
+                  phone_number: "+15555555555",
+                },
+                {
+                  id: 67890,
+                  username: "bob",
+                  full_name: "Bob Example",
+                  profile_pic_url: "https://example.com/bob.jpg",
+                },
+              ],
+            },
+          },
+          follow_ranking_token: "ignored-token",
+          raw_private_detail: "raw-field",
+        }),
+      );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "likers",
+        "DYj22UUMMYZ",
+        "--all",
+        "--limit",
+        "1",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://www.instagram.com/");
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe("GET");
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe(
+      "https://www.instagram.com/api/graphql",
+    );
+    const body = readGraphQlBody(fetchImpl, 1);
+    expect(body.get("doc_id")).toBe("24452425501069647");
+    expect(readGraphQlVariables(fetchImpl, 1)).toEqual({
+      id: "3901202929409902105",
+    });
+    expect(body.has("query_hash")).toBe(false);
+    const variables = readGraphQlVariables(fetchImpl, 1);
+    expect(variables).not.toHaveProperty("after");
+    expect(variables).not.toHaveProperty("max_id");
+    expect(variables).not.toHaveProperty("end_cursor");
+    expect(variables).not.toHaveProperty("shortcode");
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain(
+      "@alice (Alice Example) user_id: 12345 [verified]",
+    );
+    expect(output).toContain("@bob (Bob Example) user_id: 67890");
+    expect(output).not.toContain("To get more likers");
+    expect(output).not.toContain("--after");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+    expect(output).not.toContain("fake-lsd");
+    expect(output).not.toContain("fake-fb-dtsg");
+    expect(output).not.toContain("fake-jazoest");
+    expect(output).not.toContain("private.jpg");
+    expect(output).not.toContain("bob.jpg");
+    expect(output).not.toContain("secret@example.com");
+    expect(output).not.toContain("+15555555555");
+    expect(output).not.toContain("ignored-token");
+    expect(output).not.toContain("follow_ranking_token");
+    expect(output).not.toContain("raw-field");
+    expect(output).not.toContain("https://www.instagram.com/p/DYj22UUMMYZ/");
+    expect(output).not.toContain("DYj22UUMMYZ");
+    expect(output).not.toContain("3901202929409902105");
+  });
+
+  it("fails before network when likers cookies lack sessionid and points to gram help likers", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchImpl);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    await expect(
+      run(["likers", "DYj22UUMMYZ", "--cookie-header", "csrftoken=fake-csrf"]),
+    ).resolves.toBe(1);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const output = String(error.mock.calls[0]?.[0]);
+    expect(output).toContain("Likers requires cookies containing sessionid.");
+    expect(output).toContain("gram help likers");
+    expect(output).not.toContain("fake-csrf");
+    expect(output).not.toContain("DYj22UUMMYZ");
+  });
+
+  it("fails before network for invalid likers post input without echoing it", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchImpl);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "likers",
+        "https://example.com/p/DYj22UUMMYZ/",
+        "--cookie-header",
+        "sessionid=fake-session",
+      ]),
+    ).resolves.toBe(1);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const output = String(error.mock.calls[0]?.[0]);
+    expect(output).toContain("Instagram post URL host must be instagram.com.");
+    expect(output).toContain("gram help likers");
+    expect(output).not.toContain("https://example.com/p/DYj22UUMMYZ/");
+    expect(output).not.toContain("DYj22UUMMYZ");
+    expect(output).not.toContain("fake-session");
+  });
+
+  it("normalizes long share-style likers URLs before the doc_id request", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(responseText(likersHomePageHtml()))
+      .mockResolvedValueOnce(
+        responseJson({
+          data: {
+            xdt_api__v1__likes__media_id__likers: {
+              count: 1,
+              users: [{ id: 12345, username: "alice" }],
+            },
+          },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const shareSegment = "DB7c6O8RXICSAtDpgBzlfzT4YoEZPRA8xCnB_A0";
+    const fullUrl = `https://www.instagram.com/p/${shareSegment}/`;
+
+    await expect(
+      run(["likers", fullUrl, "--cookie-header", "sessionid=fake-session"]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const body = readGraphQlBody(fetchImpl, 1);
+    expect(body.get("doc_id")).toBe("24452425501069647");
+    expect(body.get("variables")).toBe(
+      JSON.stringify({ id: "3493513083031482882" }),
+    );
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("@alice user_id: 12345");
+    expect(output).not.toContain(shareSegment);
+    expect(output).not.toContain(fullUrl);
+    expect(output).not.toContain("DB7c6O8RXIC");
+    expect(output).not.toContain("3493513083031482882");
+    expect(output).not.toContain("fake-session");
+  });
+});
+
 describe("program help output", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -384,6 +692,7 @@ describe("program help output", () => {
     expect(output).toContain("gram whoami");
     expect(output).toContain("gram following");
     expect(output).toContain("gram followers");
+    expect(output).toContain("gram likers <post-url-or-shortcode>");
     expect(output).toContain("gram timeline");
     expect(output).toContain("gram post <shortcode-or-url>");
     expect(output).toContain("gram profile bio set <text> --yes");
@@ -1496,7 +1805,7 @@ describe("program failure output", () => {
 
     const output = String(error.mock.calls[0]?.[0]);
     expect(output).toContain(
-      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram timeline, gram post <shortcode-or-url>, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
+      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram likers <post-url-or-shortcode>, gram timeline, gram post <shortcode-or-url>, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
     );
     expect(output).not.toContain("Explanation:");
     expect(output).toContain("gram help");
@@ -1517,6 +1826,34 @@ function responseText(body: string): Response {
     status: 200,
     text: async () => body,
   } as Response;
+}
+
+function readGraphQlVariables(
+  fetchImpl: ReturnType<typeof vi.fn>,
+  callIndex = 0,
+): unknown {
+  return JSON.parse(
+    String(readGraphQlBody(fetchImpl, callIndex).get("variables")),
+  );
+}
+
+function readGraphQlBody(
+  fetchImpl: ReturnType<typeof vi.fn>,
+  callIndex = 0,
+): URLSearchParams {
+  const body = fetchImpl.mock.calls[callIndex]?.[1]?.body;
+  if (!(body instanceof URLSearchParams)) {
+    throw new Error("Expected GraphQL body URLSearchParams.");
+  }
+  return body;
+}
+
+function likersHomePageHtml(): string {
+  return `<html><body>
+    <input name="lsd" value="fake-lsd">
+    <input name="fb_dtsg" value="fake-fb-dtsg">
+    <input name="jazoest" value="fake-jazoest">
+  </body></html>`;
 }
 
 function timelineHomePageHtml(): string {

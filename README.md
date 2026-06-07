@@ -1,6 +1,6 @@
 # Gram
 
-Gram is a TypeScript ESM CLI for working with the Instagram account you are already logged into. It can show account details, list relationships, read the home timeline, inspect one post or reel, manage blocked accounts, set a Note, and update the profile bio.
+Gram is a TypeScript ESM CLI for working with the Instagram account you are already logged into. It can show account details, list relationships, list post likers, read the home timeline, inspect one post or reel, manage blocked accounts, set a Note, and update the profile bio.
 
 The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>=22`. When built, linked, or installed from this repo, it exposes the `gram` bin from `dist/index.js`.
 
@@ -8,6 +8,7 @@ The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>
 
 - Reads the logged-in account with `whoami`.
 - Lists following and followers for the current account or a target user.
+- Lists accounts that liked one Instagram post.
 - Prints safe fields from the logged-in home timeline.
 - Prints safe details for one Instagram post or reel.
 - Lists blocked accounts for the logged-in user.
@@ -44,7 +45,7 @@ The examples below use `gram` because that is the bin name after the package is 
 
 - `gram note set` sends a live mutation by default. Use `--dry-run` first unless you already mean to update the Note.
 - `gram profile bio set`, `gram blocked block`, and `gram blocked unblock` require `--yes`.
-- Read-only commands are `whoami`, `following`, `followers`, `timeline`, `post`, and `blocked list`.
+- Read-only commands are `whoami`, `following`, `followers`, `likers`, `timeline`, `post`, and `blocked list`.
 - `blocked list` is read-only, but it still makes authenticated private-web requests.
 - Gram does not print raw cookies, session IDs, CSRF tokens, LSD tokens, `fb_dtsg`, `jazoest`, email, phone number, profile image URLs, raw response JSON, or raw private-web payloads.
 - Output keeps safe identity fields such as username, display name, user ID, and private or verified markers.
@@ -67,11 +68,12 @@ Preview a Note without sending it:
 gram note set "gm" --dry-run
 ```
 
-Read relationship or timeline data:
+Read relationship, liker, or timeline data:
 
 ```sh
 gram following -n 20
 gram followers --user <handle> -n 20
+gram likers https://www.instagram.com/p/DYj22UUMMYZ/ -n 20
 gram timeline -n 20
 gram post <shortcode-or-url>
 ```
@@ -97,6 +99,12 @@ Inspect the current account and its relationships:
 gram whoami
 gram following -n 50
 gram followers --user <id-or-handle> -n 50
+```
+
+Inspect accounts that liked one Instagram post:
+
+```sh
+gram likers DYj22UUMMYZ -n 20
 ```
 
 Read the home timeline, then continue with the cursor Gram prints when another page is available:
@@ -134,6 +142,7 @@ gram setup [options]
 gram whoami [options]
 gram following [options]
 gram followers [options]
+gram likers <post-url-or-shortcode> [options]
 gram timeline [options]
 gram post <shortcode-or-url> [options]
 gram note set <text> [options]
@@ -173,6 +182,23 @@ Useful options:
 - `--user <id|handle>`
 - `-n, --limit <count>` from 1 to 100, default 20
 - Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+
+### `gram likers`
+
+Lists accounts that liked one Instagram post using authenticated, read-only Instagram `/api/graphql` doc_id requests. It requires cookies containing `sessionid`; `csrftoken`, LSD, `fb_dtsg`, and `jazoest` are sent when available.
+
+Useful options:
+
+- `-n, --limit <count>` from 1 to 100, default 20; caps displayed rows unless `--all` is used
+- `--all` requests the current doc_id likers response once and prints every returned liker
+- `--after <cursor>` is accepted for parser compatibility but currently unsupported because this doc_id has no verified cursor
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+
+The positional post reference can be a canonical Instagram `/p/`, `/reel/`, or `/tv/` URL, a path such as `/reel/<shortcode>/`, or a bare shortcode. Long share-style tokens inside supported Instagram post URLs are normalized to the canonical shortcode prefix; bare long tokens are rejected before any network request. Gram resolves the shortcode to the numeric media PK locally and sends that PK as `variables: { "id": "<media_pk>" }` with doc_id `24452425501069647`.
+
+Output includes only safe liker identity fields: username, display/full name, user ID, and private or verified markers. It does not print the post URL, shortcode, media PK, raw cookies, tokens, profile image URLs, raw response JSON, email, phone number, or private-web payloads.
+
+`-n/--limit` limits displayed likers from the current doc_id response unless `--all` is used. `--all` performs the same one-shot doc_id request and prints every parsed user returned by that response. `--after` still fails with a sanitized unsupported-pagination error because no verified cursor field exists for this doc_id. The older query-hash `edge_liked_by` transport and REST `follow_ranking_token` pagination are not used.
 
 ### `gram timeline`
 
@@ -288,10 +314,11 @@ npm run build
 npm run format:check
 node dist/index.js --help
 node dist/index.js help whoami
+node dist/index.js help likers
 node dist/index.js note set "hello" --cookie-header "csrftoken=fake-csrf; ds_user_id=12345; sessionid=fake-session" --lsd fake-lsd --dry-run
 ```
 
-Do not validate `gram note set` without `--dry-run` unless you intend to update the live Instagram Note. Do not live-validate `profile bio set`, `blocked block`, or `blocked unblock` unless you intend to mutate the logged-in account. Avoid casual live validation of `blocked list`; it is read-only, but it still uses authenticated private-web requests.
+Do not validate `gram note set` without `--dry-run` unless you intend to update the live Instagram Note. Do not live-validate `profile bio set`, `blocked block`, or `blocked unblock` unless you intend to mutate the logged-in account. Avoid casual live validation of `blocked list` or `likers`; they are read-only, but they still use authenticated private-web requests and produce account data.
 
 ## Technical docs
 

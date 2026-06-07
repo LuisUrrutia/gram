@@ -5,6 +5,7 @@ These notes capture implementation knowledge for Gram's Instagram private-web pa
 ## Topics
 
 - [Auth runtime](./instagram-auth-runtime.md): how cookies, web tokens, user-agent selection, `__user`, and `av` interact.
+- [Post likers](./instagram-post-likers.md): the post URL or shortcode contract for `gram likers`, one-shot doc_id behavior, and the unsupported cursor boundary.
 - [Blocked-list Bloks flow](./instagram-blocked-list-bloks.md): the request sequence for `gram blocked list`.
 - [Bootstrap async params](./instagram-bootstrap-async-params.md): how public page bootstrap data becomes Meta-style async fields.
 - [Bloks response parsing](./instagram-bloks-response-parsing.md): how the parser finds safe blocked-account fields and reloaders.

@@ -116,7 +116,7 @@ describe("post GraphQL query", () => {
       fallback: true,
     });
 
-    expect(primary.endpoint).toBe("https://www.instagram.com/graphql/query");
+    expect(primary.endpoint).toBe("https://www.instagram.com/graphql/query/");
     expect(primary.method).toBe("POST");
     expect(primary.headers).toMatchObject({
       "content-type": "application/x-www-form-urlencoded",
@@ -265,7 +265,7 @@ describe("post parsing, fetching, and formatting", () => {
     expect(post.code).toBe("REEL123");
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      "https://www.instagram.com/graphql/query",
+      "https://www.instagram.com/graphql/query/",
     );
     expect(requestBody(fetchImpl, 0).get("fb_api_req_friendly_name")).toBe(
       "PolarisPostActionLoadPostQueryQuery",
