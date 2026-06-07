@@ -1,5 +1,9 @@
 import { INSTAGRAM_HOME_URL } from "../constants.js";
 import { getCookieValue } from "../cookies/manual.js";
+import {
+  buildPrivateWebHeaders,
+  requestPrivateWebText,
+} from "../privateWebRuntime.js";
 
 export type InstagramTokens = {
   csrftoken?: string;
@@ -65,23 +69,21 @@ export function extractWebTokensFromHtml(
 export async function resolveWebTokens(
   cookieHeader: string,
   userAgent: string,
+  fetchImpl?: typeof fetch,
 ): Promise<Pick<InstagramTokens, "lsd" | "fbDtsg" | "jazoest">> {
-  const response = await fetch(INSTAGRAM_HOME_URL, {
+  const html = await requestPrivateWebText({
+    endpoint: INSTAGRAM_HOME_URL,
     method: "GET",
-    headers: {
-      cookie: cookieHeader,
-      "user-agent": userAgent,
+    headers: buildPrivateWebHeaders({
+      cookieHeader,
+      userAgent,
       referer: INSTAGRAM_HOME_URL,
-    },
+    }),
+    ...(fetchImpl === undefined ? {} : { fetchImpl }),
+    failureMessage: "Instagram token bootstrap GET",
   });
 
-  if (!response.ok) {
-    throw new Error(
-      `Instagram token bootstrap GET failed with HTTP ${response.status}.`,
-    );
-  }
-
-  return extractWebTokensFromHtml(await response.text());
+  return extractWebTokensFromHtml(html);
 }
 
 export function mergeTokens(

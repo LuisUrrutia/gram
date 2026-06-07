@@ -5,28 +5,14 @@ import {
   INSTAGRAM_USER_INFO_ENDPOINT_BASE,
 } from "./constants.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
+import {
+  PRIVATE_WEB_BROWSER_HEADERS,
+  buildPrivateWebHeaders,
+  selectPrivateWebFetch,
+} from "./privateWebRuntime.js";
 
 const WHOAMI_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
-
-const WHOAMI_BROWSER_HEADERS = {
-  "accept-language": "en-US,en;q=0.9",
-  priority: "u=1, i",
-  "sec-ch-prefers-color-scheme": "dark",
-  "sec-ch-ua": '"Not/A)Brand";v="99", "Chromium";v="148"',
-  "sec-ch-ua-full-version-list":
-    '"Not/A)Brand";v="99.0.0.0", "Chromium";v="148.0.7778.216"',
-  "sec-ch-ua-mobile": "?0",
-  "sec-ch-ua-model": '""',
-  "sec-ch-ua-platform": '"macOS"',
-  "sec-ch-ua-platform-version": '"26.5.0"',
-  "sec-fetch-dest": "empty",
-  "sec-fetch-mode": "cors",
-  "sec-fetch-site": "same-origin",
-  "x-asbd-id": "359341",
-  "x-ig-max-touch-points": "0",
-  "x-ig-www-claim": "0",
-} as const;
 
 export type WhoamiResult = {
   username: string;
@@ -50,16 +36,14 @@ type InstagramAccount = {
   userId: string;
 };
 
-type AccountLookupResult =
-  | { account: InstagramAccount }
-  | { reason: string };
+type AccountLookupResult = { account: InstagramAccount } | { reason: string };
 
 export async function fetchWhoami(
   input: FetchWhoamiInput,
 ): Promise<WhoamiResult> {
   validateWhoamiInputs(input);
 
-  const fetchImpl = input.fetchImpl ?? fetch;
+  const fetchImpl = selectPrivateWebFetch(input);
   const reasons: string[] = [];
 
   const primary = await fetchAccountFromUrl(
@@ -141,24 +125,30 @@ async function fetchAccountFromUrl(
     return account === undefined
       ? { reason: `${label} parse/account-shape failure` }
       : { account };
-  } catch {
-    return { reason: `${label} parse/account-shape failure` };
+  } catch (error) {
+    return formatAccountLookupFailure(label, error);
   }
 }
 
 function buildWhoamiHeaders(input: FetchWhoamiInput): Record<string, string> {
-  return {
+  return buildPrivateWebHeaders({
     accept: "*/*",
-    ...WHOAMI_BROWSER_HEADERS,
-    cookie: input.cookieHeader,
+    browserHeaders: PRIVATE_WEB_BROWSER_HEADERS,
+    cookieHeader: input.cookieHeader,
+    tokens: input.tokens,
     referer: INSTAGRAM_HOME_URL,
-    "user-agent": input.userAgent ?? WHOAMI_USER_AGENT,
-    "x-ig-app-id": DEFAULT_IG_APP_ID,
-    "x-requested-with": "XMLHttpRequest",
-    ...(input.tokens.csrftoken === undefined
-      ? {}
-      : { "x-csrftoken": input.tokens.csrftoken }),
-  };
+    userAgent: input.userAgent ?? WHOAMI_USER_AGENT,
+    appId: DEFAULT_IG_APP_ID,
+    requestedWith: true,
+  });
+}
+
+function formatAccountLookupFailure(
+  label: "current-user" | "fallback",
+  error: unknown,
+): AccountLookupResult {
+  void error;
+  return { reason: `${label} parse/account-shape failure` };
 }
 
 function parseAccount(body: unknown): InstagramAccount | undefined {

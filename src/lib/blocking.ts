@@ -18,6 +18,12 @@ import {
   type InstagramTokens,
   extractWebTokensFromHtml,
 } from "./graphql/tokens.js";
+import {
+  buildPrivateWebHeaders,
+  requestPrivateWebText,
+  selectPrivateWebFetch,
+  sendPrivateWebRequest,
+} from "./privateWebRuntime.js";
 
 export type BlockedMutationAction = "block" | "unblock";
 
@@ -54,22 +60,19 @@ export async function executeBlockedMutation(
 ): Promise<void> {
   validateBlockedMutationInput(input);
 
-  const fetchImpl = input.fetchImpl ?? fetch;
+  const fetchImpl = selectPrivateWebFetch(input);
   if (input.action === "unblock") {
     await executeBlockedUnblockMutation(input, fetchImpl);
     return;
   }
 
-  const response = await fetchImpl(buildBlockedMutationUrl(input), {
+  await sendPrivateWebRequest({
+    endpoint: buildBlockedMutationUrl(input),
     method: "POST",
     headers: buildBlockedMutationHeaders(input),
+    fetchImpl,
+    failureMessage: `Instagram ${input.action} POST`,
   });
-
-  if (!response.ok) {
-    throw new Error(
-      `Instagram ${input.action} POST failed with HTTP ${response.status}.`,
-    );
-  }
 }
 
 export async function fetchBlockedAccounts(
@@ -77,7 +80,7 @@ export async function fetchBlockedAccounts(
 ): Promise<BlockedAccountsList> {
   validateBlockedListInput(input);
 
-  const fetchImpl = input.fetchImpl ?? fetch;
+  const fetchImpl = selectPrivateWebFetch(input);
   const loaded = await loadBlockedAccounts(input, fetchImpl);
   return { users: loaded.users.map(toPublicBlockedAccount) };
 }
@@ -86,34 +89,24 @@ async function loadBlockedAccounts(
   input: FetchBlockedAccountsInput,
   fetchImpl: typeof fetch,
 ): Promise<LoadedBlockedAccounts> {
-  const pageResponse = await fetchImpl(INSTAGRAM_BLOCKED_ACCOUNTS_PAGE_URL, {
+  const pageHtml = await requestPrivateWebText({
+    endpoint: INSTAGRAM_BLOCKED_ACCOUNTS_PAGE_URL,
     method: "GET",
     headers: buildBlockedListPageHeaders(input),
+    fetchImpl,
+    failureMessage: "Instagram blocked accounts page GET",
   });
-
-  if (!pageResponse.ok) {
-    throw new Error(
-      `Instagram blocked accounts page GET failed with HTTP ${pageResponse.status}.`,
-    );
-  }
-
-  const pageHtml = await pageResponse.text();
   const runtime = extractBlockedListRuntime(pageHtml);
   let requestCounter = 0;
-  const listResponse = await fetchImpl(buildBlockedListUrl(runtime), {
-    method: "POST",
-    headers: buildBlockedListHeaders(input, runtime),
-    body: buildBlockedListBody(runtime, String(++requestCounter)),
-  });
-
-  if (!listResponse.ok) {
-    throw new Error(
-      `Instagram blocked list POST failed with HTTP ${listResponse.status}.`,
-    );
-  }
-
   const initialPayload = parseBlockedAccountsResponse(
-    await listResponse.text(),
+    await requestPrivateWebText({
+      endpoint: buildBlockedListUrl(runtime),
+      method: "POST",
+      headers: buildBlockedListHeaders(input, runtime),
+      body: buildBlockedListBody(runtime, String(++requestCounter)),
+      fetchImpl,
+      failureMessage: "Instagram blocked list POST",
+    }),
   );
   const users = new Map<string, ParsedBlockedAccount>();
   addBlockedAccounts(users, initialPayload.users);
@@ -121,28 +114,22 @@ async function loadBlockedAccounts(
 
   for (const reloader of initialPayload.reloaders) {
     listParams ??= reloader.params;
-    const reloaderResponse = await fetchImpl(
-      buildBlockedListReloaderUrl(runtime, reloader),
-      {
-        method: "POST",
-        headers: buildBlockedListHeaders(input, runtime),
-        body: buildBlockedListBody(
-          runtime,
-          String(++requestCounter),
-          reloader.params,
-        ),
-      },
-    );
-
-    if (!reloaderResponse.ok) {
-      throw new Error(
-        `Instagram blocked list reloader POST failed with HTTP ${reloaderResponse.status}.`,
-      );
-    }
-
     addBlockedAccounts(
       users,
-      parseBlockedAccountsResponse(await reloaderResponse.text()).users,
+      parseBlockedAccountsResponse(
+        await requestPrivateWebText({
+          endpoint: buildBlockedListReloaderUrl(runtime, reloader),
+          method: "POST",
+          headers: buildBlockedListHeaders(input, runtime),
+          body: buildBlockedListBody(
+            runtime,
+            String(++requestCounter),
+            reloader.params,
+          ),
+          fetchImpl,
+          failureMessage: "Instagram blocked list reloader POST",
+        }),
+      ).users,
     );
   }
 
@@ -167,12 +154,12 @@ async function executeBlockedUnblockMutation(
   }
 
   const params = buildBlockedUnblockActionParams(loaded.listParams, account);
-  const confirmResponse = await fetchImpl(
-    buildBlockedListActionUrl(
-      loaded.runtime,
-      INSTAGRAM_BLOCKED_ACCOUNTS_CONFIRM_UNBLOCK_APP_ID,
-    ),
-    {
+  const confirmBody = parseBlockedBloksActionResponse(
+    await requestPrivateWebText({
+      endpoint: buildBlockedListActionUrl(
+        loaded.runtime,
+        INSTAGRAM_BLOCKED_ACCOUNTS_CONFIRM_UNBLOCK_APP_ID,
+      ),
       method: "POST",
       headers: buildBlockedListHeaders(input, loaded.runtime),
       body: buildBlockedListBody(
@@ -180,17 +167,9 @@ async function executeBlockedUnblockMutation(
         String(++loaded.requestCounter),
         params,
       ),
-    },
-  );
-
-  if (!confirmResponse.ok) {
-    throw new Error(
-      `Instagram blocked unblock confirmation POST failed with HTTP ${confirmResponse.status}.`,
-    );
-  }
-
-  const confirmBody = parseBlockedBloksActionResponse(
-    await confirmResponse.text(),
+      fetchImpl,
+      failureMessage: "Instagram blocked unblock confirmation POST",
+    }),
     "unblock confirmation",
   );
   if (
@@ -201,12 +180,12 @@ async function executeBlockedUnblockMutation(
     );
   }
 
-  const unblockResponse = await fetchImpl(
-    buildBlockedListActionUrl(
-      loaded.runtime,
-      INSTAGRAM_BLOCKED_ACCOUNTS_UNBLOCK_APP_ID,
-    ),
-    {
+  parseBlockedBloksActionResponse(
+    await requestPrivateWebText({
+      endpoint: buildBlockedListActionUrl(
+        loaded.runtime,
+        INSTAGRAM_BLOCKED_ACCOUNTS_UNBLOCK_APP_ID,
+      ),
       method: "POST",
       headers: buildBlockedListHeaders(input, loaded.runtime),
       body: buildBlockedListBody(
@@ -214,16 +193,11 @@ async function executeBlockedUnblockMutation(
         String(++loaded.requestCounter),
         params,
       ),
-    },
+      fetchImpl,
+      failureMessage: "Instagram blocked unblock POST",
+    }),
+    "unblock",
   );
-
-  if (!unblockResponse.ok) {
-    throw new Error(
-      `Instagram blocked unblock POST failed with HTTP ${unblockResponse.status}.`,
-    );
-  }
-
-  parseBlockedBloksActionResponse(await unblockResponse.text(), "unblock");
 }
 
 function buildBlockedUnblockActionParams(
@@ -317,15 +291,16 @@ function buildBlockedMutationUrl(input: ExecuteBlockedMutationInput): string {
 function buildBlockedMutationHeaders(
   input: ExecuteBlockedMutationInput,
 ): Record<string, string> {
-  return {
-    cookie: input.cookieHeader,
-    "x-csrftoken": input.tokens.csrftoken ?? "",
-    "x-ig-app-id": DEFAULT_IG_APP_ID,
-    "x-requested-with": "XMLHttpRequest",
+  return buildPrivateWebHeaders({
+    cookieHeader: input.cookieHeader,
+    tokens: input.tokens,
+    csrf: "empty-if-missing",
+    appId: DEFAULT_IG_APP_ID,
+    requestedWith: true,
     referer: INSTAGRAM_HOME_URL,
     origin: "https://www.instagram.com",
-    "user-agent": input.userAgent ?? DEFAULT_USER_AGENT,
-  };
+    userAgent: input.userAgent ?? DEFAULT_USER_AGENT,
+  });
 }
 
 type BlockedListRuntime = {
@@ -371,34 +346,34 @@ const BLOCKED_LIST_BLOKS_USER_ID = "0";
 function buildBlockedListPageHeaders(
   input: FetchBlockedAccountsInput,
 ): Record<string, string> {
-  return {
+  return buildPrivateWebHeaders({
     accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    cookie: input.cookieHeader,
+    cookieHeader: input.cookieHeader,
+    tokens: input.tokens,
+    csrf: "empty-if-missing",
     referer: INSTAGRAM_HOME_URL,
-    "user-agent": input.userAgent ?? DEFAULT_USER_AGENT,
-    "x-csrftoken": input.tokens.csrftoken ?? "",
-  };
+    userAgent: input.userAgent ?? DEFAULT_USER_AGENT,
+  });
 }
 
 function buildBlockedListHeaders(
   input: FetchBlockedAccountsInput,
   runtime: BlockedListRuntime,
 ): Record<string, string> {
-  return {
+  return buildPrivateWebHeaders({
     accept: "*/*",
-    cookie: input.cookieHeader,
-    "content-type": "application/x-www-form-urlencoded;charset=UTF-8",
-    ...BLOCKED_LIST_BROWSER_HEADERS,
+    cookieHeader: input.cookieHeader,
+    tokens: input.tokens,
+    contentType: "application/x-www-form-urlencoded;charset=UTF-8",
+    browserHeaders: BLOCKED_LIST_BROWSER_HEADERS,
     origin: "https://www.instagram.com",
     referer: INSTAGRAM_BLOCKED_ACCOUNTS_PAGE_URL,
-    "user-agent": input.userAgent ?? DEFAULT_USER_AGENT,
-    "x-csrftoken": input.tokens.csrftoken ?? "",
-    ...(runtime.webTokens.lsd === undefined
-      ? {}
-      : { "x-fb-lsd": runtime.webTokens.lsd }),
-    "x-ig-app-id": DEFAULT_IG_APP_ID,
-    "x-requested-with": "XMLHttpRequest",
-  };
+    userAgent: input.userAgent ?? DEFAULT_USER_AGENT,
+    csrf: "empty-if-missing",
+    fbLsdToken: runtime.webTokens.lsd,
+    appId: DEFAULT_IG_APP_ID,
+    requestedWith: true,
+  });
 }
 
 function buildBlockedListUrl(runtime: BlockedListRuntime): string {

@@ -10,7 +10,7 @@ import {
   formatBlockedAccounts,
 } from "../lib/blocking.js";
 import { extractCookieTokens } from "../lib/graphql/tokens.js";
-import { fetchUserIdByUsername } from "../lib/instagramUsers.js";
+import { resolveBlockedMutationTarget } from "../lib/relationshipTargets.js";
 
 export async function runBlockedList(
   options: BlockedListOptions,
@@ -42,7 +42,7 @@ export async function runBlockedMutation(
   const tokens = extractCookieTokens(cookies.header);
   const userAgent =
     options.userAgent === undefined ? {} : { userAgent: options.userAgent };
-  const userId = await resolveBlockedMutationUserId({
+  const target = await resolveBlockedMutationTarget({
     target: options.target,
     cookieHeader: cookies.header,
     tokens,
@@ -51,53 +51,13 @@ export async function runBlockedMutation(
 
   await executeBlockedMutation({
     action,
-    userId,
+    userId: target.userId,
     cookieHeader: cookies.header,
     tokens,
     ...userAgent,
   });
 
-  console.log(formatBlockedMutationSuccess(action, userId));
-}
-
-type ResolveBlockedMutationUserIdInput = {
-  target: string;
-  cookieHeader: string;
-  tokens: ReturnType<typeof extractCookieTokens>;
-  userAgent?: string;
-};
-
-async function resolveBlockedMutationUserId(
-  input: ResolveBlockedMutationUserIdInput,
-): Promise<string> {
-  const target = normalizeBlockedMutationTarget(input.target);
-  if (target.length === 0) {
-    throw new Error(
-      "Blocked user target must be a username or numeric user id.",
-    );
-  }
-  if (/^\d+$/.test(target)) {
-    return target;
-  }
-
-  const profile = await fetchUserIdByUsername({
-    username: target,
-    cookieHeader: input.cookieHeader,
-    tokens: input.tokens,
-    ...(input.userAgent === undefined ? {} : { userAgent: input.userAgent }),
-  });
-  if ("kind" in profile) {
-    throw new Error(
-      `Could not resolve Instagram username: ${profile.username}. This profile has blocked the account querying this data.`,
-    );
-  }
-  return profile.userId;
-}
-
-function normalizeBlockedMutationTarget(target: string): string {
-  const trimmed = target.trim();
-  const withoutAt = trimmed.startsWith("@") ? trimmed.slice(1) : trimmed;
-  return /^\d+$/.test(withoutAt) ? withoutAt : withoutAt.toLowerCase();
+  console.log(formatBlockedMutationSuccess(action, target.userId));
 }
 
 function formatBlockedMutationSuccess(

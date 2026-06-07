@@ -7,6 +7,10 @@ import {
   INSTAGRAM_HOME_URL,
 } from "../constants.js";
 import type { ResolvedCookies } from "../cookies/types.js";
+import {
+  buildPrivateWebHeaders,
+  requestPrivateWebJson,
+} from "../privateWebRuntime.js";
 import { redactHeaders } from "../redaction.js";
 import { buildNoteMutationBody, encodeMutationBody } from "./noteMutation.js";
 import type { InstagramTokens } from "./tokens.js";
@@ -19,6 +23,7 @@ export type NoteRequest = {
   actorSource: ActorSource;
   docId?: string;
   userAgent?: string;
+  fetchImpl?: typeof fetch;
   cookies: ResolvedCookies;
   tokens: InstagramTokens;
 };
@@ -98,19 +103,16 @@ export async function executeNoteMutation(
 ): Promise<unknown> {
   validateRequiredExecutionInputs(request);
   const prepared = prepareNoteRequest(request);
-  const response = await fetch(prepared.endpoint, {
+  return requestPrivateWebJson({
+    endpoint: prepared.endpoint,
     method: prepared.method,
     headers: prepared.headers,
     body: prepared.body,
+    ...(request.fetchImpl === undefined
+      ? {}
+      : { fetchImpl: request.fetchImpl }),
+    failureMessage: "Instagram GraphQL mutation",
   });
-
-  if (!response.ok) {
-    throw new Error(
-      `Instagram GraphQL mutation failed with HTTP ${response.status}.`,
-    );
-  }
-
-  return response.json() as Promise<unknown>;
 }
 
 export function validateRequiredExecutionInputs(request: NoteRequest): void {
@@ -135,16 +137,17 @@ function buildExecutionHeaders(
   tokens: InstagramTokens,
   userAgent: string,
 ): Record<string, string> {
-  return {
-    cookie: cookieHeader,
-    "x-csrftoken": tokens.csrftoken ?? "",
-    "x-fb-lsd": tokens.lsd ?? "",
-    "x-ig-app-id": DEFAULT_IG_APP_ID,
-    "user-agent": userAgent,
+  return buildPrivateWebHeaders({
+    cookieHeader,
+    tokens,
+    userAgent,
     origin: "https://www.instagram.com",
     referer: INSTAGRAM_HOME_URL,
-    "content-type": "application/x-www-form-urlencoded",
-  };
+    contentType: "application/x-www-form-urlencoded",
+    appId: DEFAULT_IG_APP_ID,
+    csrf: "empty-if-missing",
+    fbLsd: "empty-if-missing",
+  });
 }
 
 function presentTokenNames(tokens: InstagramTokens): string[] {

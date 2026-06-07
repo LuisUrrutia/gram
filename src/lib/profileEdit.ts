@@ -5,6 +5,12 @@ import {
   INSTAGRAM_WEB_ACCOUNT_EDIT_ENDPOINT,
 } from "./constants.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
+import {
+  buildPrivateWebHeaders,
+  requestPrivateWebJson,
+  selectPrivateWebFetch,
+  sendPrivateWebRequest,
+} from "./privateWebRuntime.js";
 
 const PROFILE_EDIT_REFERER = "https://www.instagram.com/accounts/edit/";
 
@@ -21,39 +27,30 @@ export async function updateProfileBio(
 ): Promise<void> {
   validateProfileBioInput(input);
 
-  const fetchImpl = input.fetchImpl ?? fetch;
+  const fetchImpl = selectPrivateWebFetch(input);
   const headers = buildProfileEditHeaders(input);
-  const formDataResponse = await fetchImpl(
-    INSTAGRAM_PROFILE_EDIT_FORM_DATA_ENDPOINT,
-    {
+  const currentFields = parseEditableFormData(
+    await requestPrivateWebJson({
+      endpoint: INSTAGRAM_PROFILE_EDIT_FORM_DATA_ENDPOINT,
       method: "GET",
       headers,
-    },
+      fetchImpl,
+      failureMessage: "Instagram profile edit form GET",
+    }),
   );
-
-  if (!formDataResponse.ok) {
-    throw new Error(
-      `Instagram profile edit form GET failed with HTTP ${formDataResponse.status}.`,
-    );
-  }
-
-  const currentFields = parseEditableFormData(await formDataResponse.json());
   currentFields.set("biography", input.text);
 
-  const updateResponse = await fetchImpl(INSTAGRAM_WEB_ACCOUNT_EDIT_ENDPOINT, {
+  await sendPrivateWebRequest({
+    endpoint: INSTAGRAM_WEB_ACCOUNT_EDIT_ENDPOINT,
     method: "POST",
     headers: {
       ...headers,
       "content-type": "application/x-www-form-urlencoded",
     },
     body: currentFields,
+    fetchImpl,
+    failureMessage: "Instagram profile bio POST",
   });
-
-  if (!updateResponse.ok) {
-    throw new Error(
-      `Instagram profile bio POST failed with HTTP ${updateResponse.status}.`,
-    );
-  }
 }
 
 function validateProfileBioInput(input: UpdateProfileBioInput): void {
@@ -84,15 +81,16 @@ function validateProfileBioInput(input: UpdateProfileBioInput): void {
 function buildProfileEditHeaders(
   input: UpdateProfileBioInput,
 ): Record<string, string> {
-  return {
-    cookie: input.cookieHeader,
-    "x-csrftoken": input.tokens.csrftoken ?? "",
-    "x-ig-app-id": DEFAULT_IG_APP_ID,
-    "x-requested-with": "XMLHttpRequest",
+  return buildPrivateWebHeaders({
+    cookieHeader: input.cookieHeader,
+    tokens: input.tokens,
+    csrf: "empty-if-missing",
+    appId: DEFAULT_IG_APP_ID,
+    requestedWith: true,
     referer: PROFILE_EDIT_REFERER,
     origin: "https://www.instagram.com",
-    "user-agent": input.userAgent ?? DEFAULT_USER_AGENT,
-  };
+    userAgent: input.userAgent ?? DEFAULT_USER_AGENT,
+  });
 }
 
 function parseEditableFormData(body: unknown): URLSearchParams {

@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   deriveJazoest,
   extractCookieTokens,
   extractWebTokensFromHtml,
   mergeTokens,
+  resolveWebTokens,
 } from "../src/lib/graphql/tokens.js";
 
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
@@ -72,4 +73,35 @@ describe("token extraction", () => {
       jazoest: "html-jazoest",
     });
   });
+
+  it("resolves web tokens through the provided fetch adapter", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      responseText(
+        '<input name="fb_dtsg" value="fake-fb-dtsg" /><input name="jazoest" value="fake-jazoest" />',
+      ),
+    );
+
+    await expect(
+      resolveWebTokens(
+        "sessionid=fake-session; csrftoken=fake-csrf",
+        "fake-agent",
+        fetchImpl,
+      ),
+    ).resolves.toEqual({ fbDtsg: "fake-fb-dtsg", jazoest: "fake-jazoest" });
+
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://www.instagram.com/");
+    expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({
+      method: "GET",
+      headers: {
+        cookie: "sessionid=fake-session; csrftoken=fake-csrf",
+        referer: "https://www.instagram.com/",
+        "user-agent": "fake-agent",
+      },
+    });
+  });
 });
+
+function responseText(body: string, status = 200): Response {
+  return new Response(body, { status });
+}
