@@ -1,4 +1,5 @@
 import { runBlockedList, runBlockedMutation } from "../commands/blocked.js";
+import { runLikers } from "../commands/likers.js";
 import { runNoteSet } from "../commands/note.js";
 import { runPost } from "../commands/post.js";
 import { runProfileBioSet } from "../commands/profile.js";
@@ -35,6 +36,11 @@ export async function run(
 
     if (command.kind === "following" || command.kind === "followers") {
       await runRelationships(command.kind, command.options, ctx);
+      return 0;
+    }
+
+    if (command.kind === "likers") {
+      await runLikers(command.options, ctx);
       return 0;
     }
 
@@ -103,6 +109,9 @@ function helpGuidance(argv: string[]): string {
   }
   if (command === "following" || command === "followers") {
     return `Run \`gram help ${command}\` for ${command} usage, cookie requirements, and limit options.`;
+  }
+  if (command === "likers") {
+    return "Run `gram help likers` for likers usage, cookie requirements, and post URL or shortcode requirements.";
   }
   if (command === "timeline") {
     return "Run `gram help timeline` for timeline usage, cookie requirements, pagination, and safety notes.";

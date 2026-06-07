@@ -37,6 +37,17 @@ export type RelationshipListOptions = {
   userAgent?: string;
 };
 
+export type LikersOptions = {
+  post: string;
+  limit: number;
+  all?: boolean;
+  after?: string;
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+};
+
 export type TimelineOptions = {
   limit: number;
   after?: string;
@@ -93,6 +104,7 @@ export type HelpTopic =
   | "setup"
   | "following"
   | "followers"
+  | "likers"
   | "timeline"
   | "post"
   | "profile"
@@ -103,6 +115,7 @@ export type ParsedCommand =
   | { kind: "whoami"; options: WhoamiOptions }
   | { kind: "following"; options: RelationshipListOptions }
   | { kind: "followers"; options: RelationshipListOptions }
+  | { kind: "likers"; options: LikersOptions }
   | { kind: "timeline"; options: TimelineOptions }
   | { kind: "post"; options: PostOptions }
   | { kind: "profile-bio-set"; options: ProfileBioSetOptions }
@@ -145,6 +158,10 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
     );
   }
 
+  if (resource === "likers") {
+    return parseLikersCommand([action, ...rest].filter(isDefined));
+  }
+
   if (resource === "timeline") {
     return parseTimelineCommand([action, ...rest].filter(isDefined));
   }
@@ -164,12 +181,14 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
   if (argv.includes("--help") || argv.includes("-h")) {
     return resource === "note"
       ? { kind: "help", topic: "note" }
-      : { kind: "help" };
+      : resource === "likers"
+        ? { kind: "help", topic: "likers" }
+        : { kind: "help" };
   }
 
   if (resource !== "note" || action !== "set") {
     throw new Error(
-      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram timeline, gram post <shortcode-or-url>, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
+      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram likers <post-url-or-shortcode>, gram timeline, gram post <shortcode-or-url>, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
     );
   }
 
@@ -346,6 +365,7 @@ function parseHelpCommand(
     topic === "note" ||
     topic === "following" ||
     topic === "followers" ||
+    topic === "likers" ||
     topic === "timeline" ||
     topic === "post" ||
     topic === "profile" ||
@@ -357,6 +377,54 @@ function parseHelpCommand(
     return { kind: "help", topic };
   }
   throw new Error(`Unknown help topic: ${topic}.`);
+}
+
+function parseLikersCommand(args: string[]): ParsedCommand {
+  if (args.includes("--help") || args.includes("-h")) {
+    return { kind: "help", topic: "likers" };
+  }
+  if (args.some((arg) => arg === "--media" || arg.startsWith("--media="))) {
+    throw new Error(
+      "--media is no longer supported. Use gram likers <post-url-or-shortcode> with an Instagram post URL or shortcode.",
+    );
+  }
+
+  prevalidateRelationshipLimit(args);
+
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      limit: { type: "string", short: "n", default: "20" },
+      all: { type: "boolean", default: false },
+      after: { type: "string" },
+      ...commonCookieOptions(),
+    },
+  });
+
+  if (positionals.length === 0) {
+    throw new Error("Likers require an Instagram post URL or shortcode.");
+  }
+  if (positionals.length > 1) {
+    throw new Error(
+      "Expected command shape: gram likers <post-url-or-shortcode> [options].",
+    );
+  }
+  const post = positionals[0];
+  if (post === undefined) {
+    throw new Error("Likers require an Instagram post URL or shortcode.");
+  }
+
+  return {
+    kind: "likers",
+    options: {
+      post,
+      limit: parseRelationshipLimit(values.limit),
+      ...(values.all === true ? { all: true } : {}),
+      ...(values.after === undefined ? {} : { after: values.after }),
+      ...parseCookieLikeOptions(values),
+    },
+  };
 }
 
 function parseRelationshipCommand(

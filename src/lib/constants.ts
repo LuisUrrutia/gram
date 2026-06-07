@@ -1,7 +1,7 @@
 export const INSTAGRAM_GRAPHQL_ENDPOINT =
   "https://www.instagram.com/api/graphql";
 export const INSTAGRAM_TIMELINE_GRAPHQL_ENDPOINT =
-  "https://www.instagram.com/graphql/query";
+  "https://www.instagram.com/graphql/query/";
 export const INSTAGRAM_HOME_URL = "https://www.instagram.com/";
 export const INSTAGRAM_CURRENT_USER_ENDPOINT =
   "https://www.instagram.com/api/v1/accounts/current_user/?edit=true";
@@ -25,6 +25,8 @@ export const INSTAGRAM_USER_INFO_ENDPOINT_BASE =
   "https://www.instagram.com/api/v1/users";
 export const INSTAGRAM_FRIENDSHIPS_ENDPOINT_BASE =
   "https://www.instagram.com/api/v1/friendships";
+export const INSTAGRAM_MEDIA_ENDPOINT_BASE =
+  "https://www.instagram.com/api/v1/media";
 export const INSTAGRAM_WEB_FRIENDSHIPS_ENDPOINT_BASE =
   "https://www.instagram.com/web/friendships";
 export const FRIENDLY_NAME = "usePolarisCreateInboxTrayItemSubmitMutation";

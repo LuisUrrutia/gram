@@ -54,7 +54,7 @@ describe("timeline GraphQL query", () => {
       userAgent: "fake-agent",
     });
 
-    expect(request.endpoint).toBe("https://www.instagram.com/graphql/query");
+    expect(request.endpoint).toBe("https://www.instagram.com/graphql/query/");
     expect(request.method).toBe("POST");
     expect(request.headers).toMatchObject({
       "content-type": "application/x-www-form-urlencoded",
@@ -200,7 +200,7 @@ describe("timeline parsing and fetching", () => {
     expect(firstCall?.[0]).toBe("https://www.instagram.com/");
     expect(firstCall?.[1]).toMatchObject({ method: "GET" });
     expect(fetchImpl.mock.calls[1]?.[0]).toBe(
-      "https://www.instagram.com/graphql/query",
+      "https://www.instagram.com/graphql/query/",
     );
     const secondBody = fetchImpl.mock.calls[1]?.[1]?.body;
     if (!(secondBody instanceof URLSearchParams)) {
@@ -252,7 +252,7 @@ describe("timeline parsing and fetching", () => {
     expect(result.items.map((item) => item.id)).toEqual(["media-3"]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
-      "https://www.instagram.com/graphql/query",
+      "https://www.instagram.com/graphql/query/",
     );
     expect(requestVariables(fetchImpl, 0).after).toBe("cursor-2");
   });

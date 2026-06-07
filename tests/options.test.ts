@@ -251,6 +251,132 @@ describe("CLI option parsing", () => {
     );
   });
 
+  it("parses likers post URLs with the default limit", () => {
+    expect(
+      parseCliArgs(["likers", "https://www.instagram.com/p/DYj22UUMMYZ/"]),
+    ).toEqual({
+      kind: "likers",
+      options: {
+        post: "https://www.instagram.com/p/DYj22UUMMYZ/",
+        limit: 20,
+      },
+    });
+  });
+
+  it("parses likers bare shortcodes with limits and cookie options", () => {
+    expect(
+      parseCliArgs([
+        "likers",
+        "DYj22UUMMYZ",
+        "-n",
+        "10",
+        "--browser",
+        "chrome",
+        "--profile",
+        "Default",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+        "--user-agent",
+        "fake-agent",
+      ]),
+    ).toEqual({
+      kind: "likers",
+      options: {
+        post: "DYj22UUMMYZ",
+        limit: 10,
+        browser: "chrome",
+        profile: "Default",
+        cookieHeader: "sessionid=fake-session; csrftoken=fake-csrf",
+        userAgent: "fake-agent",
+      },
+    });
+
+    expect(
+      parseCliArgs(["likers", "DYj22UUMMYZ", "--after", "cursor-2"]),
+    ).toEqual({
+      kind: "likers",
+      options: {
+        post: "DYj22UUMMYZ",
+        limit: 20,
+        after: "cursor-2",
+      },
+    });
+
+    expect(parseCliArgs(["likers", "DYj22UUMMYZ", "--all"])).toEqual({
+      kind: "likers",
+      options: {
+        post: "DYj22UUMMYZ",
+        limit: 20,
+        all: true,
+      },
+    });
+
+    expect(
+      parseCliArgs([
+        "likers",
+        "DYj22UUMMYZ",
+        "--all",
+        "-n",
+        "50",
+        "--after",
+        "cursor-2",
+      ]),
+    ).toEqual({
+      kind: "likers",
+      options: {
+        post: "DYj22UUMMYZ",
+        limit: 50,
+        all: true,
+        after: "cursor-2",
+      },
+    });
+
+    expect(parseCliArgs(["likers", "DYj22UUMMYZ", "--limit", "100"])).toEqual({
+      kind: "likers",
+      options: {
+        post: "DYj22UUMMYZ",
+        limit: 100,
+      },
+    });
+  });
+
+  it("parses likers help entrypoints", () => {
+    expect(parseCliArgs(["help", "likers"])).toEqual({
+      kind: "help",
+      topic: "likers",
+    });
+    expect(parseCliArgs(["likers", "--help"])).toEqual({
+      kind: "help",
+      topic: "likers",
+    });
+  });
+
+  it("rejects likers without a post, legacy media option, extra positionals, or invalid limits", () => {
+    expect(() => parseCliArgs(["likers"])).toThrow(
+      "Likers require an Instagram post URL or shortcode.",
+    );
+
+    expect(() => parseCliArgs(["likers", "DYj22UUMMYZ", "extra"])).toThrow(
+      "Expected command shape: gram likers <post-url-or-shortcode> [options].",
+    );
+
+    expect(() => parseCliArgs(["likers", "--media", "123_456"])).toThrow(
+      "--media is no longer supported",
+    );
+    expect(() => parseCliArgs(["likers", "--media=123_456"])).toThrow(
+      "post URL or shortcode",
+    );
+
+    for (const limit of ["abc", "1.5", "0", "-1", "101"]) {
+      expect(() =>
+        parseCliArgs(["likers", "DYj22UUMMYZ", "--limit", limit]),
+      ).toThrow("--limit must be an integer from 1 to 100.");
+      expect(() =>
+        parseCliArgs(["likers", "DYj22UUMMYZ", "-n", limit]),
+      ).toThrow("--limit must be an integer from 1 to 100.");
+    }
+  });
+
   it("parses timeline with default and explicit pagination options", () => {
     expect(parseCliArgs(["timeline"])).toEqual({
       kind: "timeline",
