@@ -1,9 +1,9 @@
 import { parseArgs } from "node:util";
 import type { SupportedBrowser } from "../lib/cookies/types.js";
 import {
+  type ParsedCommand,
   expectedCommandShape,
   isHelpTopic,
-  type ParsedCommand,
 } from "./commandGrammar.js";
 
 const SUPPORTED_BROWSERS = new Set<SupportedBrowser>([

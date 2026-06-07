@@ -207,7 +207,8 @@ export const EXPECTED_COMMAND_SHAPES = {
   replies: "gram replies <media-id|post-url|shortcode> <comment-id> [options].",
   profileBioSet: "gram profile bio set <text> --yes.",
   blockedList: "gram blocked list [options].",
-  blocked: "gram blocked list, gram blocked block <id|handle> --yes, or gram blocked unblock <id|handle> --yes.",
+  blocked:
+    "gram blocked list, gram blocked block <id|handle> --yes, or gram blocked unblock <id|handle> --yes.",
 } as const;
 
 const HELP_GUIDANCE_BY_COMMAND = {

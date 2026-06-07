@@ -1,7 +1,7 @@
 import {
+  type HelpTopic,
   ROOT_COMMAND_ROWS,
   ROOT_USAGE_ROWS,
-  type HelpTopic,
 } from "./commandGrammar.js";
 
 const HELP_TEXT_BY_TOPIC = {
