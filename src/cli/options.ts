@@ -1,10 +1,11 @@
 import { parseArgs } from "node:util";
 import type { SupportedBrowser } from "../lib/cookies/types.js";
 import {
-  type ParsedCommand,
   expectedCommandShape,
+  helpTopicForRootCommand,
   isHelpTopic,
-} from "./commandGrammar.js";
+} from "./commandCatalog.js";
+import type { ParsedCommand } from "./commandGrammar.js";
 
 const SUPPORTED_BROWSERS = new Set<SupportedBrowser>([
   "chrome",
@@ -68,9 +69,8 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
   }
 
   if (argv.includes("--help") || argv.includes("-h")) {
-    return resource !== undefined && isHelpTopic(resource)
-      ? { kind: "help", topic: resource }
-      : { kind: "help" };
+    const topic = helpTopicForRootCommand(resource);
+    return topic !== undefined ? { kind: "help", topic } : { kind: "help" };
   }
 
   if (resource !== "note" || action !== "set") {
@@ -86,16 +86,13 @@ function parseNoteSetCommand(args: string[]): ParsedCommand {
     allowPositionals: true,
     options: {
       "dry-run": { type: "boolean", default: false },
-      browser: { type: "string" },
-      profile: { type: "string" },
-      "cookie-header": { type: "string" },
       "actor-id": { type: "string" },
       "doc-id": { type: "string" },
       lsd: { type: "string" },
       "fb-dtsg": { type: "string" },
       jazoest: { type: "string" },
       "resolve-web-tokens": { type: "boolean", default: false },
-      "user-agent": { type: "string" },
+      ...commonCookieOptions(),
     },
   });
 
@@ -103,8 +100,6 @@ function parseNoteSetCommand(args: string[]): ParsedCommand {
     throw new Error("Provide exactly one note text argument.");
   }
 
-  const browser =
-    values.browser === undefined ? undefined : parseBrowser(values.browser);
   const text = positionals[0];
   if (text === undefined || text.length === 0) {
     throw new Error("Note text cannot be empty.");
@@ -116,11 +111,7 @@ function parseNoteSetCommand(args: string[]): ParsedCommand {
       text,
       dryRun: values["dry-run"] ?? false,
       resolveWebTokens: values["resolve-web-tokens"] ?? false,
-      ...(browser === undefined ? {} : { browser }),
-      ...(values.profile === undefined ? {} : { profile: values.profile }),
-      ...(values["cookie-header"] === undefined
-        ? {}
-        : { cookieHeader: values["cookie-header"] }),
+      ...parseCookieLikeOptions(values),
       ...(values["actor-id"] === undefined
         ? {}
         : { actorId: values["actor-id"] }),
@@ -128,9 +119,6 @@ function parseNoteSetCommand(args: string[]): ParsedCommand {
       ...(values.lsd === undefined ? {} : { lsd: values.lsd }),
       ...(values["fb-dtsg"] === undefined ? {} : { fbDtsg: values["fb-dtsg"] }),
       ...(values.jazoest === undefined ? {} : { jazoest: values.jazoest }),
-      ...(values["user-agent"] === undefined
-        ? {}
-        : { userAgent: values["user-agent"] }),
     },
   };
 }
@@ -309,10 +297,7 @@ function parseRelationshipCommand(
     options: {
       user: { type: "string" },
       limit: { type: "string", short: "n", default: "20" },
-      browser: { type: "string" },
-      profile: { type: "string" },
-      "cookie-header": { type: "string" },
-      "user-agent": { type: "string" },
+      ...commonCookieOptions(),
     },
   });
 
@@ -321,22 +306,13 @@ function parseRelationshipCommand(
   }
 
   const limit = parseRelationshipLimit(values.limit);
-  const browser =
-    values.browser === undefined ? undefined : parseBrowser(values.browser);
 
   return {
     kind,
     options: {
       limit,
       ...(values.user === undefined ? {} : { user: values.user }),
-      ...(browser === undefined ? {} : { browser }),
-      ...(values.profile === undefined ? {} : { profile: values.profile }),
-      ...(values["cookie-header"] === undefined
-        ? {}
-        : { cookieHeader: values["cookie-header"] }),
-      ...(values["user-agent"] === undefined
-        ? {}
-        : { userAgent: values["user-agent"] }),
+      ...parseCookieLikeOptions(values),
     },
   };
 }
@@ -358,10 +334,7 @@ function parseTimelineCommand(args: string[]): ParsedCommand {
       "full-captions": { type: "boolean", default: false },
       "media-links": { type: "boolean", default: false },
       verbose: { type: "boolean", default: false },
-      browser: { type: "string" },
-      profile: { type: "string" },
-      "cookie-header": { type: "string" },
-      "user-agent": { type: "string" },
+      ...commonCookieOptions(),
     },
   });
 
@@ -397,10 +370,7 @@ function parsePostCommand(args: string[]): ParsedCommand {
       "full-caption": { type: "boolean", default: false },
       "media-links": { type: "boolean", default: false },
       verbose: { type: "boolean", default: false },
-      browser: { type: "string" },
-      profile: { type: "string" },
-      "cookie-header": { type: "string" },
-      "user-agent": { type: "string" },
+      ...commonCookieOptions(),
     },
   });
 
@@ -442,10 +412,7 @@ function parseCommentsCommand(args: string[]): ParsedCommand {
       "page-size": { type: "string" },
       "min-id": { type: "string" },
       "max-id": { type: "string" },
-      browser: { type: "string" },
-      profile: { type: "string" },
-      "cookie-header": { type: "string" },
-      "user-agent": { type: "string" },
+      ...commonCookieOptions(),
     },
   });
 
@@ -493,10 +460,7 @@ function parseRepliesCommand(args: string[]): ParsedCommand {
       all: { type: "boolean", default: false },
       "page-size": { type: "string" },
       "min-id": { type: "string" },
-      browser: { type: "string" },
-      profile: { type: "string" },
-      "cookie-header": { type: "string" },
-      "user-agent": { type: "string" },
+      ...commonCookieOptions(),
     },
   });
 
@@ -540,33 +504,16 @@ function parseWhoamiCommand(args: string[]): ParsedCommand {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: {
-      browser: { type: "string" },
-      profile: { type: "string" },
-      "cookie-header": { type: "string" },
-      "user-agent": { type: "string" },
-    },
+    options: commonCookieOptions(),
   });
 
   if (positionals.length > 0) {
     throw new Error(expectedCommandShape("whoami"));
   }
 
-  const browser =
-    values.browser === undefined ? undefined : parseBrowser(values.browser);
-
   return {
     kind: "whoami",
-    options: {
-      ...(browser === undefined ? {} : { browser }),
-      ...(values.profile === undefined ? {} : { profile: values.profile }),
-      ...(values["cookie-header"] === undefined
-        ? {}
-        : { cookieHeader: values["cookie-header"] }),
-      ...(values["user-agent"] === undefined
-        ? {}
-        : { userAgent: values["user-agent"] }),
-    },
+    options: parseCookieLikeOptions(values),
   };
 }
 
@@ -578,25 +525,16 @@ function parseSetupCommand(args: string[]): ParsedCommand {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: {
-      browser: { type: "string" },
-      profile: { type: "string" },
-    },
+    options: commonBrowserOptions(),
   });
 
   if (positionals.length > 0) {
     throw new Error(expectedCommandShape("setup"));
   }
 
-  const browser =
-    values.browser === undefined ? undefined : parseBrowser(values.browser);
-
   return {
     kind: "setup",
-    options: {
-      ...(browser === undefined ? {} : { browser }),
-      ...(values.profile === undefined ? {} : { profile: values.profile }),
-    },
+    options: parseBrowserLikeOptions(values),
   };
 }
 
@@ -609,19 +547,40 @@ function commonMutationOptions() {
 
 function commonCookieOptions() {
   return {
-    browser: { type: "string" },
-    profile: { type: "string" },
+    ...commonBrowserOptions(),
     "cookie-header": { type: "string" },
     "user-agent": { type: "string" },
   } as const;
 }
 
-type CookieLikeValues = {
+function commonBrowserOptions() {
+  return {
+    browser: { type: "string" },
+    profile: { type: "string" },
+  } as const;
+}
+
+type BrowserLikeValues = {
   browser?: string | undefined;
   profile?: string | undefined;
+};
+
+type CookieLikeValues = BrowserLikeValues & {
   "cookie-header"?: string | undefined;
   "user-agent"?: string | undefined;
 };
+
+function parseBrowserLikeOptions(values: BrowserLikeValues): {
+  browser?: SupportedBrowser;
+  profile?: string;
+} {
+  const browser =
+    values.browser === undefined ? undefined : parseBrowser(values.browser);
+  return {
+    ...(browser === undefined ? {} : { browser }),
+    ...(values.profile === undefined ? {} : { profile: values.profile }),
+  };
+}
 
 function parseCookieLikeOptions(values: CookieLikeValues): {
   browser?: SupportedBrowser;
@@ -629,11 +588,8 @@ function parseCookieLikeOptions(values: CookieLikeValues): {
   cookieHeader?: string;
   userAgent?: string;
 } {
-  const browser =
-    values.browser === undefined ? undefined : parseBrowser(values.browser);
   return {
-    ...(browser === undefined ? {} : { browser }),
-    ...(values.profile === undefined ? {} : { profile: values.profile }),
+    ...parseBrowserLikeOptions(values),
     ...(values["cookie-header"] === undefined
       ? {}
       : { cookieHeader: values["cookie-header"] }),

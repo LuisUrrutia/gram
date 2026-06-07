@@ -2,7 +2,7 @@ import {
   type HelpTopic,
   ROOT_COMMAND_ROWS,
   ROOT_USAGE_ROWS,
-} from "./commandGrammar.js";
+} from "./commandCatalog.js";
 
 const HELP_TEXT_BY_TOPIC = {
   note: noteHelpText,

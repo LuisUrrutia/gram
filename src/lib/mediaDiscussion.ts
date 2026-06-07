@@ -1,30 +1,15 @@
 import { DEFAULT_IG_APP_ID, INSTAGRAM_HOME_URL } from "./constants.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
+import {
+  PRIVATE_WEB_BROWSER_HEADERS,
+  buildPrivateWebHeaders,
+} from "./privateWebRuntime.js";
 
 const MEDIA_DISCUSSION_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
 const INSTAGRAM_SHORTCODE_ALPHABET =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const INSTAGRAM_POST_PATH_PATTERN = /^\/(p|reel|tv)\/([^/?#]+)\/?$/;
-
-const MEDIA_DISCUSSION_BROWSER_HEADERS = {
-  "accept-language": "en-US,en;q=0.9",
-  priority: "u=1, i",
-  "sec-ch-prefers-color-scheme": "dark",
-  "sec-ch-ua": '"Not/A)Brand";v="99", "Chromium";v="148"',
-  "sec-ch-ua-full-version-list":
-    '"Not/A)Brand";v="99.0.0.0", "Chromium";v="148.0.7778.216"',
-  "sec-ch-ua-mobile": "?0",
-  "sec-ch-ua-model": '""',
-  "sec-ch-ua-platform": '"macOS"',
-  "sec-ch-ua-platform-version": '"26.5.0"',
-  "sec-fetch-dest": "empty",
-  "sec-fetch-mode": "cors",
-  "sec-fetch-site": "same-origin",
-  "x-asbd-id": "359341",
-  "x-ig-max-touch-points": "0",
-  "x-ig-www-claim": "0",
-} as const;
 
 export type MediaDiscussionAuthor = {
   userId: string;
@@ -68,18 +53,16 @@ export type MediaDiscussionPageLoopInput<Page, Item, Cursor> = {
 export function buildMediaDiscussionHeaders(
   input: MediaDiscussionRequestInput,
 ): Record<string, string> {
-  return {
+  return buildPrivateWebHeaders({
     accept: "*/*",
-    cookie: input.cookieHeader,
-    ...MEDIA_DISCUSSION_BROWSER_HEADERS,
+    cookieHeader: input.cookieHeader,
+    browserHeaders: PRIVATE_WEB_BROWSER_HEADERS,
     referer: input.referer ?? INSTAGRAM_HOME_URL,
-    "user-agent": input.userAgent ?? MEDIA_DISCUSSION_USER_AGENT,
-    "x-ig-app-id": DEFAULT_IG_APP_ID,
-    "x-requested-with": "XMLHttpRequest",
-    ...(input.tokens.csrftoken === undefined
-      ? {}
-      : { "x-csrftoken": input.tokens.csrftoken }),
-  };
+    userAgent: input.userAgent ?? MEDIA_DISCUSSION_USER_AGENT,
+    tokens: input.tokens,
+    appId: DEFAULT_IG_APP_ID,
+    requestedWith: true,
+  });
 }
 
 export function resolveMediaDiscussionTarget(

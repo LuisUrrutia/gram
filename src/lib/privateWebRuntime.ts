@@ -33,6 +33,7 @@ export type PrivateWebRequestInput = {
   fetchImpl?: PrivateWebFetchAdapter | undefined;
   failureMessage: string;
   httpErrorMessage?: ((status: number) => string) | undefined;
+  jsonParseErrorMessage?: string | undefined;
 };
 
 export const PRIVATE_WEB_BROWSER_HEADERS = {
@@ -94,7 +95,14 @@ export async function requestPrivateWebJson(
   input: PrivateWebRequestInput,
 ): Promise<unknown> {
   const response = await requestPrivateWeb(input);
-  return response.json() as Promise<unknown>;
+  try {
+    return (await response.json()) as unknown;
+  } catch (error) {
+    if (input.jsonParseErrorMessage === undefined) {
+      throw error;
+    }
+    throw new Error(input.jsonParseErrorMessage);
+  }
 }
 
 export async function requestPrivateWebText(

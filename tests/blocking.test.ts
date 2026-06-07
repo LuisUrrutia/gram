@@ -373,6 +373,54 @@ describe("fetchBlockedAccounts", () => {
     });
   });
 
+  it("normalizes guarded Bloks JSON before parsing blocked accounts", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(responseText(blockedAccountsPageHtml()))
+      .mockResolvedValueOnce(
+        responseText(
+          `\n  for ( ; ; );  ${JSON.stringify({
+            payload: {
+              layout: {
+                bloks_payload: {
+                  tree: {
+                    users: [
+                      {
+                        id: "777",
+                        username: "gina",
+                        full_name: "Gina Example",
+                        is_private: false,
+                        is_verified: true,
+                        email: "hidden@example.com",
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          })}`,
+        ),
+      );
+
+    await expect(
+      fetchBlockedAccounts({
+        cookieHeader,
+        tokens: { sessionid: "fake-session", csrftoken: "fake-csrf" },
+        fetchImpl,
+      }),
+    ).resolves.toEqual({
+      users: [
+        {
+          userId: "777",
+          username: "gina",
+          fullName: "Gina Example",
+          isPrivate: false,
+          isVerified: true,
+        },
+      ],
+    });
+  });
+
   it("parses account records embedded in Bloks script strings", async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
@@ -575,6 +623,37 @@ describe("fetchBlockedAccounts", () => {
     expect(reloaderUrl.searchParams.get("type")).toBe("action");
   });
 
+  it("posts only scalar params from the blocked-accounts reloader action", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(responseText(blockedAccountsPageHtml()))
+      .mockResolvedValueOnce(
+        responseText(blockedAccountsMixedReloaderParamsShellResponse()),
+      )
+      .mockResolvedValueOnce(
+        responseText(blockedAccountsInitialLispyReloaderResponse()),
+      );
+
+    await fetchBlockedAccounts({
+      cookieHeader,
+      tokens: { sessionid: "fake-session", csrftoken: "fake-csrf" },
+      fetchImpl,
+    });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    const reloaderBody = fetchImpl.mock.calls[2]?.[1]?.body;
+    expect(reloaderBody).toBeInstanceOf(URLSearchParams);
+    const form = reloaderBody as URLSearchParams;
+    expect(JSON.parse(String(form.get("params")))).toEqual({
+      container_id_of_list: 1001,
+      container_id_of_rows: "rows-1002",
+      include_suggestions: false,
+    });
+    expect(form.get("__req")).toBe("2");
+    expect(form.get("__user")).toBe("0");
+    expect(form.has("av")).toBe(false);
+  });
+
   it("parses blocked account fields split across nested Bloks row components", async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
@@ -757,13 +836,21 @@ describe("fetchBlockedAccounts", () => {
           })}`,
         ),
       );
-    await expect(
-      fetchBlockedAccounts({
+    let errorEnvelopeError: unknown;
+    try {
+      await fetchBlockedAccounts({
         cookieHeader,
         tokens: { sessionid: "fake-session", csrftoken: "fake-csrf" },
         fetchImpl: errorEnvelopeFetch,
-      }),
-    ).rejects.toThrow("Instagram blocked list response was an error.");
+      });
+    } catch (error) {
+      errorEnvelopeError = error;
+    }
+    expect(errorEnvelopeError).toBeInstanceOf(Error);
+    expect((errorEnvelopeError as Error).message).toBe(
+      "Instagram blocked list response was an error.",
+    );
+    expect((errorEnvelopeError as Error).message).not.toContain("raw server");
   });
 });
 
@@ -895,6 +982,27 @@ function blockedAccountsNoisyShellResponse(): string {
                     '(bk.action.bloks.AsyncActionWithDataManifest, "com.instagram.portable_settings.blocked_accounts.blocked_accounts_reloader", (bk.action.map.Make, (bk.action.array.Make, "container_id_of_list", "container_id_of_rows"), (bk.action.array.Make, (bk.action.i32.Const, 1001), (bk.action.i32.Const, 1002))), (bk.action.core.FuncConst, null))',
                     ",(bk.action.unsupported.After, @bad",
                   ].join(" "),
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
+  })}`;
+}
+
+function blockedAccountsMixedReloaderParamsShellResponse(): string {
+  return `for (;;);${JSON.stringify({
+    payload: {
+      layout: {
+        bloks_payload: {
+          tree: {
+            extensions: [
+              {
+                "bk.components.VisibilityExtension": {
+                  on_appear:
+                    '(bk.action.bloks.AsyncActionWithDataManifest, "com.instagram.portable_settings.blocked_accounts.blocked_accounts_reloader", (bk.action.map.Make, (bk.action.array.Make, "container_id_of_list", "container_id_of_rows", "include_suggestions", "ignored_array", "ignored_object", "ignored_null"), (bk.action.array.Make, (bk.action.i32.Const, 1001), "rows-1002", (bk.action.bool.Const, false), (bk.action.array.Make, "nested"), (bk.action.map.Make, "nested", "value"), (bk.action.core.FuncConst, null))), (bk.action.core.FuncConst, null))',
                 },
               },
             ],

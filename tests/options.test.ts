@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { SUPPORTED_HELP_TOPICS } from "../src/cli/commandGrammar.js";
+import {
+  ROOT_COMMAND_ROWS,
+  ROOT_USAGE_ROWS,
+  SUPPORTED_HELP_TOPICS,
+  helpGuidance,
+} from "../src/cli/commandGrammar.js";
+import { helpText } from "../src/cli/help.js";
 import { parseCliArgs } from "../src/cli/options.js";
 
 describe("CLI option parsing", () => {
@@ -76,6 +82,36 @@ describe("CLI option parsing", () => {
     });
   });
 
+  it("parses note set with shared cookie-like options", () => {
+    expect(
+      parseCliArgs([
+        "note",
+        "set",
+        "hello",
+        "--dry-run",
+        "--browser",
+        "arc",
+        "--profile",
+        "Default",
+        "--cookie-header",
+        "sessionid=fake-session",
+        "--user-agent",
+        "fake-agent",
+      ]),
+    ).toEqual({
+      kind: "note-set",
+      options: {
+        text: "hello",
+        dryRun: true,
+        browser: "arc",
+        profile: "Default",
+        cookieHeader: "sessionid=fake-session",
+        userAgent: "fake-agent",
+        resolveWebTokens: false,
+      },
+    });
+  });
+
   it("rejects removed bridge path options", () => {
     expect(() =>
       parseCliArgs(["setup", "--bridge-path", "/tmp/bridge"]),
@@ -108,10 +144,49 @@ describe("CLI option parsing", () => {
     }
   });
 
+  it("prints root help rows from the command grammar catalogue", () => {
+    const output = helpText();
+
+    for (const usageRow of ROOT_USAGE_ROWS) {
+      expect(output).toContain(`  ${usageRow}`);
+    }
+    for (const commandRow of ROOT_COMMAND_ROWS) {
+      expect(output).toContain(`  ${commandRow}`);
+    }
+  });
+
+  it("keeps unknown command root guidance behavior", () => {
+    expect(helpGuidance("unknown")).toBe(
+      "Run `gram help` for available commands.",
+    );
+    expect(() => parseCliArgs(["unknown"])).toThrow(
+      "gram note set <text>, gram whoami, gram following, gram followers",
+    );
+  });
+
   it("rejects unsupported setup browsers", () => {
     expect(() => parseCliArgs(["setup", "--browser", "opera"])).toThrow(
       "--browser must be one of",
     );
+  });
+
+  it("prioritizes help flags over note and blocked mutation parsing", () => {
+    expect(parseCliArgs(["note", "set", "--help"])).toEqual({
+      kind: "help",
+      topic: "note",
+    });
+    expect(parseCliArgs(["note", "set", "-h"])).toEqual({
+      kind: "help",
+      topic: "note",
+    });
+    expect(parseCliArgs(["blocked", "block", "12345", "--help"])).toEqual({
+      kind: "help",
+      topic: "blocked",
+    });
+    expect(parseCliArgs(["blocked", "block", "12345", "-h"])).toEqual({
+      kind: "help",
+      topic: "blocked",
+    });
   });
 
   it("rejects setup positionals", () => {
@@ -390,6 +465,15 @@ describe("CLI option parsing", () => {
     }
   });
 
+  it("rejects missing relationship limit values", () => {
+    expect(() => parseCliArgs(["following", "--limit"])).toThrow(
+      "--limit must be an integer from 1 to 100.",
+    );
+    expect(() => parseCliArgs(["followers", "-n"])).toThrow(
+      "--limit must be an integer from 1 to 100.",
+    );
+  });
+
   it("parses timeline with default and explicit pagination options", () => {
     expect(parseCliArgs(["timeline"])).toEqual({
       kind: "timeline",
@@ -664,6 +748,20 @@ describe("CLI option parsing", () => {
     }
   });
 
+  it("rejects missing page-size values", () => {
+    expect(() =>
+      parseCliArgs(["comments", "123456789", "--page-size"]),
+    ).toThrow("--page-size must be an integer from 1 to 100.");
+    expect(() =>
+      parseCliArgs([
+        "replies",
+        "123456789",
+        "18097100069178844",
+        "--page-size",
+      ]),
+    ).toThrow("--page-size must be an integer from 1 to 100.");
+  });
+
   it("rejects invalid comments limits and target shapes", () => {
     for (const limit of ["abc", "1.5", "0", "-1", "101"]) {
       expect(() =>
@@ -776,6 +874,35 @@ describe("CLI option parsing", () => {
         },
       },
     );
+  });
+
+  it("parses blocked mutations with yes and shared cookie-like options", () => {
+    expect(
+      parseCliArgs([
+        "blocked",
+        "block",
+        "12345",
+        "--yes",
+        "--browser",
+        "chrome",
+        "--profile",
+        "Default",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+        "--user-agent",
+        "fake-agent",
+      ]),
+    ).toEqual({
+      kind: "blocked-block",
+      options: {
+        target: "12345",
+        yes: true,
+        browser: "chrome",
+        profile: "Default",
+        cookieHeader: "sessionid=fake-session; csrftoken=fake-csrf",
+        userAgent: "fake-agent",
+      },
+    });
   });
 
   it("rejects blocked mutations without yes or exactly one target", () => {

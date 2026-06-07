@@ -18,6 +18,7 @@ import {
   resolveMediaDiscussionTarget,
   validateMediaDiscussionInputs,
 } from "./mediaDiscussion.js";
+import { requestPrivateWebJson } from "./privateWebRuntime.js";
 
 const COMMENTS_PAGE_SIZE = 12;
 const COMMENTS_CARD_SEPARATOR = "----------------------------------------";
@@ -142,7 +143,6 @@ export async function fetchComments(
 ): Promise<CommentsResult> {
   validateCommentsInputs(input);
 
-  const fetchImpl = input.fetchImpl ?? fetch;
   const all = input.all === true;
   let caption: CommentsCaption | undefined;
   let pageInfo: CommentsPageInfo = {
@@ -157,8 +157,7 @@ export async function fetchComments(
     all,
     limit: input.limit,
     initialCursor: { minId: input.minId, maxId: input.maxId },
-    fetchPage: (cursor) =>
-      fetchCommentsPage(input, cursor.minId, cursor.maxId, fetchImpl),
+    fetchPage: (cursor) => fetchCommentsPage(input, cursor.minId, cursor.maxId),
     readItems: (page) => page.comments,
     onPage: (page) => {
       if (caption === undefined && page.caption !== undefined) {
@@ -253,7 +252,6 @@ async function fetchCommentsPage(
   input: FetchCommentsInput,
   minId: string | undefined,
   maxId: string | undefined,
-  fetchImpl: typeof fetch,
 ): Promise<CommentsPage> {
   const prepared = prepareCommentsRequest({
     mediaId: input.mediaId,
@@ -265,18 +263,15 @@ async function fetchCommentsPage(
     ...(input.referer === undefined ? {} : { referer: input.referer }),
     ...(input.userAgent === undefined ? {} : { userAgent: input.userAgent }),
   });
-  const response = await fetchImpl(prepared.endpoint, {
+  const body = await requestPrivateWebJson({
+    endpoint: prepared.endpoint,
     method: prepared.method,
     headers: prepared.headers,
+    fetchImpl: input.fetchImpl,
+    failureMessage: "Instagram comments GET",
   });
 
-  if (!response.ok) {
-    throw new Error(
-      `Instagram comments GET failed with HTTP ${response.status}.`,
-    );
-  }
-
-  return parseCommentsPage(await response.json());
+  return parseCommentsPage(body);
 }
 
 function parseComment(value: unknown): Comment | undefined {

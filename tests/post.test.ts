@@ -249,6 +249,24 @@ describe("post parsing, fetching, and formatting", () => {
     expect(fullOutput).toContain("visible tail");
   });
 
+  it("keeps private and verified markers while wrapping long captions without leaking profile fields", () => {
+    const post = parsePostResponse(privateShortcodePostResponse());
+    const output = formatPost(post, { fullCaption: true });
+    const continuationIndent = `   ${" ".repeat("caption: ".length)}`;
+
+    expect(output).toContain(
+      "@private_author (Private Author) [private] [verified]",
+    );
+    expect(output).toContain(
+      "caption: word0 word1 word2 word3 word4 word5 word6 word7",
+    );
+    expect(output).toContain(`\n${continuationIndent}`);
+    expect(output).not.toContain("profile_pic_url");
+    expect(output).not.toContain("private-hd.jpg");
+    expect(output).not.toContain("secret@example.com");
+    expect(output).not.toContain("cdn.example.com");
+  });
+
   it("falls back to matching clips-tab media when primary returns no media", async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
@@ -334,6 +352,58 @@ function shortcodePostResponse() {
           },
         ],
         video_url: "https://cdn.example.com/video.mp4",
+      },
+    },
+  };
+}
+
+function privateShortcodePostResponse() {
+  return {
+    data: {
+      xdt_shortcode_media: {
+        id: "private-graphql-media-1",
+        shortcode: "PRIVATE1",
+        taken_at_timestamp: 1710000000,
+        __typename: "GraphVideo",
+        product_type: "clips",
+        edge_media_preview_like: { count: 10 },
+        edge_media_to_comment: { count: 2 },
+        edge_media_to_caption: {
+          edges: [
+            {
+              node: {
+                text: Array.from(
+                  { length: 40 },
+                  (_, index) => `word${index}`,
+                ).join(" "),
+              },
+            },
+          ],
+        },
+        owner: {
+          id: "user-private",
+          username: "private_author",
+          full_name: "Private Author",
+          is_private: true,
+          is_verified: true,
+          email: "secret@example.com",
+          phone_number: "+15555555555",
+          profile_pic_url: "https://example.com/private.jpg",
+          profile_pic_url_hd: "https://example.com/private-hd.jpg",
+        },
+        display_resources: [
+          {
+            src: "https://cdn.example.com/private-small.jpg",
+            config_width: 640,
+            config_height: 800,
+          },
+          {
+            src: "https://cdn.example.com/private-large.jpg",
+            config_width: 1440,
+            config_height: 1800,
+          },
+        ],
+        video_url: "https://cdn.example.com/private-video.mp4",
       },
     },
   };

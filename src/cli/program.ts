@@ -9,7 +9,7 @@ import { runReplies } from "../commands/replies.js";
 import { runSetup } from "../commands/setup.js";
 import { runTimeline } from "../commands/timeline.js";
 import { runWhoami } from "../commands/whoami.js";
-import { helpGuidance } from "./commandGrammar.js";
+import { helpGuidance } from "./commandCatalog.js";
 import { helpText } from "./help.js";
 import { parseCliArgs } from "./options.js";
 import { createCliContext } from "./shared.js";

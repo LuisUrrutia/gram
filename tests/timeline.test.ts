@@ -376,6 +376,23 @@ describe("timeline parsing and fetching", () => {
     expect(fullOutput).toContain("visible tail");
   });
 
+  it("keeps private and verified markers while wrapping long captions with aligned labels", () => {
+    const page = parseTimelinePage(privateTimelinePage());
+    const output = formatTimeline(page, { fullCaptions: true });
+    const continuationIndent = `   ${" ".repeat("caption: ".length)}`;
+
+    expect(output).toContain(
+      "@private_author (Private Author) [private] [verified]",
+    );
+    expect(output).toContain(
+      "caption: word0 word1 word2 word3 word4 word5 word6 word7",
+    );
+    expect(output).toContain(`\n${continuationIndent}`);
+    expect(output).not.toContain("profile_pic_url");
+    expect(output).not.toContain("private-hd.jpg");
+    expect(output).not.toContain("secret@example.com");
+  });
+
   it("shows raw timeline fields only in verbose output", () => {
     const page = parseTimelinePage(timelinePage({}));
 
@@ -547,6 +564,49 @@ function nestedExploreStoryPage() {
                     full_name: "Nested Author",
                   },
                 },
+              },
+            },
+          },
+        ],
+        page_info: { has_next_page: false },
+      },
+    },
+  };
+}
+
+function privateTimelinePage() {
+  return {
+    data: {
+      xdt_api__v1__feed__timeline__connection: {
+        edges: [
+          {
+            node: {
+              media: {
+                id: "private-media-1",
+                code: "PRIVATE1",
+                taken_at: 1710000000,
+                media_type: 1,
+                product_type: "feed",
+                like_count: 10,
+                comment_count: 2,
+                caption: {
+                  text: Array.from(
+                    { length: 40 },
+                    (_, index) => `word${index}`,
+                  ).join(" "),
+                },
+                user: {
+                  id: "user-private",
+                  username: "private_author",
+                  full_name: "Private Author",
+                  is_private: true,
+                  is_verified: true,
+                  email: "secret@example.com",
+                  phone_number: "+15555555555",
+                  profile_pic_url: "https://example.com/private.jpg",
+                  profile_pic_url_hd: "https://example.com/private-hd.jpg",
+                },
+                image_versions2: { candidates: [{ url: "private.jpg" }] },
               },
             },
           },

@@ -18,6 +18,7 @@ import {
   resolveMediaDiscussionTarget,
   validateMediaDiscussionInputs,
 } from "./mediaDiscussion.js";
+import { requestPrivateWebJson } from "./privateWebRuntime.js";
 
 const REPLIES_PAGE_SIZE = 12;
 const REPLIES_CARD_SEPARATOR = "----------------------------------------";
@@ -154,7 +155,6 @@ export async function fetchReplies(
 ): Promise<RepliesResult> {
   validateRepliesInputs(input);
 
-  const fetchImpl = input.fetchImpl ?? fetch;
   const all = input.all === true;
   const pageSize = input.pageSize ?? (all === true ? 50 : REPLIES_PAGE_SIZE);
   let parentComment: ParentComment | undefined;
@@ -170,7 +170,7 @@ export async function fetchReplies(
     all,
     limit: input.limit,
     initialCursor: input.minId,
-    fetchPage: (minId) => fetchRepliesPage(input, minId, pageSize, fetchImpl),
+    fetchPage: (minId) => fetchRepliesPage(input, minId, pageSize),
     readItems: (page) => page.replies,
     onPage: (page) => {
       if (parentComment === undefined && page.parentComment !== undefined) {
@@ -274,7 +274,6 @@ async function fetchRepliesPage(
   input: FetchRepliesInput,
   minId: string | undefined,
   pageSize: number,
-  fetchImpl: typeof fetch,
 ): Promise<RepliesPage> {
   const prepared = prepareRepliesRequest({
     mediaId: input.mediaId,
@@ -286,18 +285,15 @@ async function fetchRepliesPage(
     ...(input.referer === undefined ? {} : { referer: input.referer }),
     ...(input.userAgent === undefined ? {} : { userAgent: input.userAgent }),
   });
-  const response = await fetchImpl(prepared.endpoint, {
+  const body = await requestPrivateWebJson({
+    endpoint: prepared.endpoint,
     method: prepared.method,
     headers: prepared.headers,
+    fetchImpl: input.fetchImpl,
+    failureMessage: "Instagram replies GET",
   });
 
-  if (!response.ok) {
-    throw new Error(
-      `Instagram replies GET failed with HTTP ${response.status}.`,
-    );
-  }
-
-  return parseRepliesPage(await response.json());
+  return parseRepliesPage(body);
 }
 
 function parseReply(value: unknown): Reply | undefined {
