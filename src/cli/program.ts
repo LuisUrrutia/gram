@@ -1,9 +1,11 @@
 import { runBlockedList, runBlockedMutation } from "../commands/blocked.js";
+import { runComments } from "../commands/comments.js";
 import { runLikers } from "../commands/likers.js";
 import { runNoteSet } from "../commands/note.js";
 import { runPost } from "../commands/post.js";
 import { runProfileBioSet } from "../commands/profile.js";
 import { runRelationships } from "../commands/relationships.js";
+import { runReplies } from "../commands/replies.js";
 import { runSetup } from "../commands/setup.js";
 import { runTimeline } from "../commands/timeline.js";
 import { runWhoami } from "../commands/whoami.js";
@@ -51,6 +53,16 @@ export async function run(
 
     if (command.kind === "post") {
       await runPost(command.options, ctx);
+      return 0;
+    }
+
+    if (command.kind === "comments") {
+      await runComments(command.options, ctx);
+      return 0;
+    }
+
+    if (command.kind === "replies") {
+      await runReplies(command.options, ctx);
       return 0;
     }
 
@@ -118,6 +130,12 @@ function helpGuidance(argv: string[]): string {
   }
   if (command === "post") {
     return "Run `gram help post` for post usage, cookie requirements, and safety notes.";
+  }
+  if (command === "comments") {
+    return "Run `gram help comments` for comments usage, cookie requirements, pagination, and safety notes.";
+  }
+  if (command === "replies") {
+    return "Run `gram help replies` for replies usage, cookie requirements, pagination, and safety notes.";
   }
   if (command === "profile") {
     return "Run `gram help profile` for profile bio usage, cookie requirements, and confirmation guidance.";

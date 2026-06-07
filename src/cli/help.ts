@@ -22,6 +22,12 @@ export function helpText(topic?: HelpTopic): string {
   if (topic === "post") {
     return postHelpText();
   }
+  if (topic === "comments") {
+    return commentsHelpText();
+  }
+  if (topic === "replies") {
+    return repliesHelpText();
+  }
   if (topic === "profile") {
     return profileHelpText();
   }
@@ -39,6 +45,8 @@ Usage:
   gram likers <post-url-or-shortcode> [options]
   gram timeline [options]
   gram post <shortcode-or-url> [options]
+  gram comments <media-id|post-url|shortcode> [options]
+  gram replies <media-id|post-url|shortcode> <comment-id> [options]
   gram profile bio set <text> --yes [options]
   gram blocked list [options]
   gram blocked block <id|handle> --yes [options]
@@ -55,6 +63,8 @@ Safety:
   likers uses read-only Instagram web GraphQL requests and requires a post URL or shortcode.
   timeline uses read-only Instagram timeline requests and requires authenticated cookies containing sessionid.
   post uses read-only Instagram post GraphQL requests and requires authenticated cookies containing sessionid.
+  comments uses read-only Instagram comments requests and requires authenticated cookies containing sessionid.
+  replies uses read-only Instagram child comments requests and requires authenticated cookies containing sessionid.
   Private-web profile and blocked mutations require --yes and cookies containing sessionid plus csrftoken.
   blocked list is read-only but still requires authenticated cookies containing sessionid plus csrftoken.
 
@@ -66,6 +76,8 @@ Commands:
   likers             List accounts that liked one media item
   timeline           List safe fields from the logged-in home timeline
   post               Show safe details for one Instagram post or reel
+  comments           List safe fields from a media comments page
+  replies            List safe fields from a comment replies page
   profile bio set    Update the logged-in profile biography
   blocked list       List blocked accounts for the logged-in user
   blocked block      Block an Instagram user id or handle
@@ -264,6 +276,68 @@ Options:
   --full-caption                                  Print full caption instead of a short preview
   --media-links                                   Print best-quality image/video URLs and carousel entries
   --verbose                                       Include raw post id and shortcode for debugging
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
+  --profile <name>                                Browser profile name
+  --cookie-header <header>                        Manual Cookie header (never printed)
+  --user-agent <ua>                               User-Agent override
+  -h, --help                                      Show this help
+
+Environment:
+  INSTAGRAM_COOKIE_HEADER                         Manual Cookie header fallback`;
+}
+
+function commentsHelpText(): string {
+  return `gram comments
+
+Usage:
+  gram comments <media-id|post-url|shortcode> [options]
+
+Description:
+  List safe fields from an Instagram media comments page using read-only comments requests.
+  The target can be a numeric media id, a bare shortcode, or an Instagram /p/, /reel/, or /tv/ URL.
+  Shortcodes and post URLs resolve locally without network calls before fetching comments.
+  Requires authenticated cookies containing at least sessionid. csrftoken is sent when present.
+  When another page is available, output ends with a next-page command using --min-id or --max-id.
+  With --all, Gram follows headload and tail cursors until comments are exhausted and ignores --limit as the stop condition.
+  Output includes safe comment text, safe author identity, safe caption text, compact metrics, and never prints raw cookies, tokens, email, phone, profile image URLs, raw response JSON, or raw private-web payloads.
+
+Options:
+  -n, --limit <count>                             Number of comments to print, 1-100 (default: 20)
+  --all                                           Follow comment cursors until exhausted
+  --page-size <count>                             Private-web count parameter for each request, 1-100 (default: 12, or 50 with --all)
+  --min-id <cursor>                               Start from a headload comments cursor
+  --max-id <cursor>                               Start from a tail comments cursor
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
+  --profile <name>                                Browser profile name
+  --cookie-header <header>                        Manual Cookie header (never printed)
+  --user-agent <ua>                               User-Agent override
+  -h, --help                                      Show this help
+
+Environment:
+  INSTAGRAM_COOKIE_HEADER                         Manual Cookie header fallback`;
+}
+
+function repliesHelpText(): string {
+  return `gram replies
+
+Usage:
+  gram replies <media-id|post-url|shortcode> <comment-id> [options]
+
+Description:
+  List safe fields from an Instagram comment replies page using read-only child comments requests.
+  The target can be a numeric media id, a bare shortcode, or an Instagram /p/, /reel/, or /tv/ URL.
+  Shortcodes and post URLs resolve locally without network calls before fetching replies.
+  The comment id must be the parent comment's id or pk.
+  Requires authenticated cookies containing at least sessionid. csrftoken is sent when present.
+  When another page is available, output ends with a next-page command using --min-id.
+  With --all, Gram keeps following head child cursors until replies are exhausted and ignores --limit as the stop condition.
+  Output includes safe parent comment fields and safe reply fields only, and never prints raw cookies, tokens, email, phone, profile image URLs, raw response JSON, or raw private-web payloads.
+
+Options:
+  -n, --limit <count>                             Number of replies to print, 1-100 (default: 20)
+  --all                                           Follow reply cursors until exhausted
+  --page-size <count>                             Private-web count parameter for each request, 1-100 (default: 12, or 50 with --all)
+  --min-id <cursor>                               Start from a child comment cursor
   --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
   --profile <name>                                Browser profile name
   --cookie-header <header>                        Manual Cookie header (never printed)

@@ -73,6 +73,32 @@ export type PostOptions = {
   userAgent?: string;
 };
 
+export type CommentsOptions = {
+  target: string;
+  limit: number;
+  all?: boolean;
+  pageSize?: number;
+  minId?: string;
+  maxId?: string;
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+};
+
+export type RepliesOptions = {
+  target: string;
+  commentId: string;
+  limit: number;
+  all?: boolean;
+  pageSize?: number;
+  minId?: string;
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+};
+
 export type ProfileBioSetOptions = {
   text: string;
   yes: boolean;
@@ -107,6 +133,8 @@ export type HelpTopic =
   | "likers"
   | "timeline"
   | "post"
+  | "comments"
+  | "replies"
   | "profile"
   | "blocked";
 
@@ -118,6 +146,8 @@ export type ParsedCommand =
   | { kind: "likers"; options: LikersOptions }
   | { kind: "timeline"; options: TimelineOptions }
   | { kind: "post"; options: PostOptions }
+  | { kind: "comments"; options: CommentsOptions }
+  | { kind: "replies"; options: RepliesOptions }
   | { kind: "profile-bio-set"; options: ProfileBioSetOptions }
   | { kind: "blocked-list"; options: BlockedListOptions }
   | { kind: "blocked-block"; options: BlockedMutationOptions }
@@ -170,6 +200,14 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
     return parsePostCommand([action, ...rest].filter(isDefined));
   }
 
+  if (resource === "comments") {
+    return parseCommentsCommand([action, ...rest].filter(isDefined));
+  }
+
+  if (resource === "replies") {
+    return parseRepliesCommand([action, ...rest].filter(isDefined));
+  }
+
   if (resource === "profile") {
     return parseProfileCommand(action, rest);
   }
@@ -188,7 +226,7 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
 
   if (resource !== "note" || action !== "set") {
     throw new Error(
-      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram likers <post-url-or-shortcode>, gram timeline, gram post <shortcode-or-url>, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
+      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram likers <post-url-or-shortcode>, gram timeline, gram post <shortcode-or-url>, gram comments <media-id|post-url|shortcode> [options], gram replies <media-id|post-url|shortcode> <comment-id> [options], gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
     );
   }
 
@@ -368,6 +406,8 @@ function parseHelpCommand(
     topic === "likers" ||
     topic === "timeline" ||
     topic === "post" ||
+    topic === "comments" ||
+    topic === "replies" ||
     topic === "profile" ||
     topic === "blocked"
   ) {
@@ -561,6 +601,121 @@ function parsePostCommand(args: string[]): ParsedCommand {
   };
 }
 
+function parseCommentsCommand(args: string[]): ParsedCommand {
+  if (args.includes("--help") || args.includes("-h")) {
+    return { kind: "help", topic: "comments" };
+  }
+
+  prevalidateRelationshipLimit(args);
+  prevalidatePageSize(args);
+
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      limit: { type: "string", short: "n", default: "20" },
+      all: { type: "boolean", default: false },
+      "page-size": { type: "string" },
+      "min-id": { type: "string" },
+      "max-id": { type: "string" },
+      browser: { type: "string" },
+      profile: { type: "string" },
+      "cookie-header": { type: "string" },
+      "user-agent": { type: "string" },
+    },
+  });
+
+  if (positionals.length !== 1) {
+    throw new Error(
+      "Expected command shape: gram comments <media-id|post-url|shortcode> [options].",
+    );
+  }
+
+  const target = positionals[0];
+  if (target === undefined || target.trim().length === 0) {
+    throw new Error(
+      "Expected command shape: gram comments <media-id|post-url|shortcode> [options].",
+    );
+  }
+
+  const limit = parseRelationshipLimit(values.limit);
+  const pageSize =
+    values["page-size"] === undefined
+      ? undefined
+      : parsePageSize(values["page-size"]);
+  return {
+    kind: "comments",
+    options: {
+      target,
+      limit,
+      ...(values.all === true ? { all: true } : {}),
+      ...(pageSize === undefined ? {} : { pageSize }),
+      ...(values["min-id"] === undefined ? {} : { minId: values["min-id"] }),
+      ...(values["max-id"] === undefined ? {} : { maxId: values["max-id"] }),
+      ...parseCookieLikeOptions(values),
+    },
+  };
+}
+
+function parseRepliesCommand(args: string[]): ParsedCommand {
+  if (args.includes("--help") || args.includes("-h")) {
+    return { kind: "help", topic: "replies" };
+  }
+
+  prevalidateRelationshipLimit(args);
+  prevalidatePageSize(args);
+
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      limit: { type: "string", short: "n", default: "20" },
+      all: { type: "boolean", default: false },
+      "page-size": { type: "string" },
+      "min-id": { type: "string" },
+      browser: { type: "string" },
+      profile: { type: "string" },
+      "cookie-header": { type: "string" },
+      "user-agent": { type: "string" },
+    },
+  });
+
+  if (positionals.length !== 2) {
+    throw new Error(
+      "Expected command shape: gram replies <media-id|post-url|shortcode> <comment-id> [options].",
+    );
+  }
+
+  const target = positionals[0];
+  const commentId = positionals[1];
+  if (
+    target === undefined ||
+    target.trim().length === 0 ||
+    commentId === undefined ||
+    commentId.trim().length === 0
+  ) {
+    throw new Error(
+      "Expected command shape: gram replies <media-id|post-url|shortcode> <comment-id> [options].",
+    );
+  }
+
+  const limit = parseRelationshipLimit(values.limit);
+  return {
+    kind: "replies",
+    options: {
+      target,
+      commentId,
+      limit,
+      ...(values.all === true ? { all: true } : {}),
+      ...(values["page-size"] === undefined
+        ? {}
+        : { pageSize: parsePageSize(values["page-size"]) }),
+      ...(values["min-id"] === undefined ? {} : { minId: values["min-id"] }),
+      ...parseCookieLikeOptions(values),
+    },
+  };
+}
+
 function parseWhoamiCommand(args: string[]): ParsedCommand {
   if (args.includes("--help") || args.includes("-h")) {
     return { kind: "help", topic: "whoami" };
@@ -687,6 +842,17 @@ function parseRelationshipLimit(value: string | undefined): number {
   return limit;
 }
 
+function parsePageSize(value: string | undefined): number {
+  if (value === undefined || !/^\d+$/.test(value)) {
+    throw new Error("--page-size must be an integer from 1 to 100.");
+  }
+  const pageSize = Number(value);
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    throw new Error("--page-size must be an integer from 1 to 100.");
+  }
+  return pageSize;
+}
+
 function prevalidateRelationshipLimit(args: string[]): void {
   for (let index = 0; index < args.length; index += 1) {
     const value = args[index];
@@ -695,6 +861,18 @@ function prevalidateRelationshipLimit(args: string[]): void {
     }
     if (value?.startsWith("--limit=")) {
       parseRelationshipLimit(value.slice("--limit=".length));
+    }
+  }
+}
+
+function prevalidatePageSize(args: string[]): void {
+  for (let index = 0; index < args.length; index += 1) {
+    const value = args[index];
+    if (value === "--page-size") {
+      parsePageSize(args[index + 1]);
+    }
+    if (value?.startsWith("--page-size=")) {
+      parsePageSize(value.slice("--page-size=".length));
     }
   }
 }

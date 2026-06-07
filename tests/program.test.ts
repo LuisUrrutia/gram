@@ -677,6 +677,280 @@ describe("program likers command", () => {
   });
 });
 
+describe("program comments command", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("prints mocked comments output without secrets", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      responseJson(commentsPageJson()),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "comments",
+        "123456789",
+        "--limit",
+        "1",
+        "--min-id",
+        "min-1",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    const requestUrl = new URL(String(fetchImpl.mock.calls[0]?.[0]));
+    expect(requestUrl.pathname).toBe("/api/v1/media/123456789/comments/");
+    expect(requestUrl.searchParams.get("can_support_threading")).toBe("true");
+    expect(requestUrl.searchParams.get("permalink_enabled")).toBe("false");
+    expect(requestUrl.searchParams.get("min_id")).toBe("min-1");
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe("GET");
+    expect(fetchImpl.mock.calls[0]?.[1]?.headers).toMatchObject({
+      "x-csrftoken": "fake-csrf",
+      "x-ig-app-id": "936619743392459",
+      "x-requested-with": "XMLHttpRequest",
+    });
+
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(() => JSON.parse(output)).toThrow();
+    expect(output).toContain("comments for media_id: 123456789");
+    expect(output).toContain("caption: safe caption");
+    expect(output).toContain("1. @alice (Alice Example) [verified]");
+    expect(output).toContain("comment: safe comment");
+    expect(output).toContain("comment_id: comment-1");
+    expect(output).toContain("  gram comments 123456789 --min-id 'min-2'");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+    expect(output).not.toContain("secret@example.com");
+    expect(output).not.toContain("+15555555555");
+    expect(output).not.toContain("private.jpg");
+    expect(output).not.toContain("profile_pic_url");
+    expect(output).not.toContain("next_min_id");
+    expect(output).not.toContain("responseSecret");
+  });
+
+  it("prints all comments with larger pagination and follows cursors until exhausted", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        responseJson(
+          commentsPageJson({
+            nextMinId: "min-2",
+            hasMoreHeadloadComments: true,
+          }),
+        ),
+      )
+      .mockResolvedValueOnce(
+        responseJson(
+          commentsPageJson({
+            commentId: "comment-2",
+            username: "bob",
+            hasMoreComments: false,
+            hasMoreHeadloadComments: false,
+            nextMinId: undefined,
+          }),
+        ),
+      );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "comments",
+        "123456789",
+        "--all",
+        "--page-size",
+        "50",
+        "--limit",
+        "1",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const firstUrl = new URL(String(fetchImpl.mock.calls[0]?.[0]));
+    const secondUrl = new URL(String(fetchImpl.mock.calls[1]?.[0]));
+    expect(firstUrl.searchParams.get("count")).toBe("50");
+    expect(secondUrl.searchParams.get("min_id")).toBe("min-2");
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("retrieved: 2");
+    expect(output).toContain("comment_id: comment-2");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+  });
+
+  it("fails before network when comments cookies lack sessionid", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchImpl);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    await expect(
+      run(["comments", "123456789", "--cookie-header", "csrftoken=fake-csrf"]),
+    ).resolves.toBe(1);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const output = String(error.mock.calls[0]?.[0]);
+    expect(output).toContain(
+      "Comments lookup requires cookies containing sessionid.",
+    );
+    expect(output).toContain("gram help comments");
+    expect(output).not.toContain("fake-csrf");
+  });
+});
+
+describe("program replies command", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("prints replies output without secrets", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      responseJson(repliesPageJson()),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "replies",
+        "123456789",
+        "18097100069178844",
+        "--limit",
+        "1",
+        "--min-id",
+        "min-1",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    const requestUrl = new URL(String(fetchImpl.mock.calls[0]?.[0]));
+    expect(requestUrl.pathname).toBe(
+      "/api/v1/media/123456789/comments/18097100069178844/child_comments/",
+    );
+    expect(requestUrl.searchParams.get("is_chronological")).toBe("true");
+    expect(requestUrl.searchParams.get("paging_direction")).toBe("view_more");
+    expect(requestUrl.searchParams.get("min_id")).toBe("min-1");
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe("GET");
+    expect(fetchImpl.mock.calls[0]?.[1]?.headers).toMatchObject({
+      "x-csrftoken": "fake-csrf",
+      "x-ig-app-id": "936619743392459",
+      "x-requested-with": "XMLHttpRequest",
+    });
+
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(() => JSON.parse(output)).toThrow();
+    expect(output).toContain("replies for media_id: 123456789");
+    expect(output).toContain("parent_comment_id: 18097100069178844");
+    expect(output).toContain("parent: @bob (Bob Example)");
+    expect(output).toContain("1. @alice (Alice Example) [verified]");
+    expect(output).toContain("reply: safe reply");
+    expect(output).toContain("reply_id: reply-1");
+    expect(output).toContain("To get more replies, run:");
+    expect(output).toContain(
+      "  gram replies 123456789 18097100069178844 --min-id 'min-child-2'",
+    );
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+    expect(output).not.toContain("secret@example.com");
+    expect(output).not.toContain("+15555555555");
+    expect(output).not.toContain("private.jpg");
+    expect(output).not.toContain("responseSecret");
+  });
+
+  it("prints all replies across mocked pages without secrets", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        responseJson(
+          repliesPageJsonWithReply({
+            replyId: "reply-1",
+            nextMinChildCursor: "min-child-2",
+            hasMoreHeadChildComments: true,
+          }),
+        ),
+      )
+      .mockResolvedValueOnce(
+        responseJson(
+          repliesPageJsonWithReply({
+            replyId: "reply-2",
+            username: "bob",
+            fullName: "Bob Example",
+            nextMinChildCursor: undefined,
+            hasMoreHeadChildComments: false,
+          }),
+        ),
+      );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "replies",
+        "123456789",
+        "18097100069178844",
+        "--all",
+        "--page-size",
+        "50",
+        "--limit",
+        "1",
+        "--cookie-header",
+        "sessionid=fake-session; csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const firstUrl = new URL(String(fetchImpl.mock.calls[0]?.[0]));
+    const secondUrl = new URL(String(fetchImpl.mock.calls[1]?.[0]));
+    expect(firstUrl.searchParams.get("count")).toBe("50");
+    expect(secondUrl.searchParams.get("count")).toBe("50");
+    expect(secondUrl.searchParams.get("min_id")).toBe("min-child-2");
+
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("retrieved: 2");
+    expect(output).toContain("reply_id: reply-1");
+    expect(output).toContain("reply_id: reply-2");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+    expect(output).not.toContain("secret@example.com");
+    expect(output).not.toContain("+15555555555");
+  });
+
+  it("fails before network when replies cookies lack sessionid", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchImpl);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "replies",
+        "123456789",
+        "18097100069178844",
+        "--cookie-header",
+        "csrftoken=fake-csrf",
+      ]),
+    ).resolves.toBe(1);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const output = String(error.mock.calls[0]?.[0]);
+    expect(output).toContain(
+      "Replies lookup requires cookies containing sessionid.",
+    );
+    expect(output).toContain("gram help replies");
+    expect(output).not.toContain("fake-csrf");
+  });
+});
+
 describe("program help output", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -695,6 +969,8 @@ describe("program help output", () => {
     expect(output).toContain("gram likers <post-url-or-shortcode>");
     expect(output).toContain("gram timeline");
     expect(output).toContain("gram post <shortcode-or-url>");
+    expect(output).toContain("gram comments");
+    expect(output).toContain("gram replies");
     expect(output).toContain("gram profile bio set <text> --yes");
     expect(output).toContain("gram blocked list");
     expect(output).toContain("gram blocked block <id|handle> --yes");
@@ -718,6 +994,12 @@ describe("program help output", () => {
     );
     expect(output).toContain(
       "post uses read-only Instagram post GraphQL requests",
+    );
+    expect(output).toContain(
+      "comments uses read-only Instagram comments requests",
+    );
+    expect(output).toContain(
+      "replies uses read-only Instagram child comments requests",
     );
     expect(output).toContain(
       "Private-web profile and blocked mutations require --yes",
@@ -807,6 +1089,41 @@ describe("program help output", () => {
     expect(output).toContain("--full-caption");
     expect(output).toContain("--media-links");
     expect(output).toContain("--verbose");
+    expect(output).toContain("raw cookies, tokens");
+  });
+
+  it("prints comments command help", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(run(["help", "comments"], {})).resolves.toBe(0);
+
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("gram comments");
+    expect(output).toContain("read-only comments requests");
+    expect(output).toContain("<media-id|post-url|shortcode>");
+    expect(output).toContain("--min-id <cursor>");
+    expect(output).toContain("--max-id <cursor>");
+    expect(output).toContain("--all");
+    expect(output).toContain("--page-size <count>");
+    expect(output).toContain("ignores --limit as the stop condition");
+    expect(output).toContain("csrftoken is sent when present");
+    expect(output).toContain("raw cookies, tokens");
+  });
+
+  it("prints replies command help", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(run(["help", "replies"], {})).resolves.toBe(0);
+
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("gram replies");
+    expect(output).toContain("read-only child comments requests");
+    expect(output).toContain("<media-id|post-url|shortcode> <comment-id>");
+    expect(output).toContain("--min-id <cursor>");
+    expect(output).toContain("--all");
+    expect(output).toContain("--page-size <count>");
+    expect(output).toContain("default: 12, or 50 with --all");
+    expect(output).toContain("csrftoken is sent when present");
     expect(output).toContain("raw cookies, tokens");
   });
 
@@ -1805,7 +2122,7 @@ describe("program failure output", () => {
 
     const output = String(error.mock.calls[0]?.[0]);
     expect(output).toContain(
-      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram likers <post-url-or-shortcode>, gram timeline, gram post <shortcode-or-url>, gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
+      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram likers <post-url-or-shortcode>, gram timeline, gram post <shortcode-or-url>, gram comments <media-id|post-url|shortcode> [options], gram replies <media-id|post-url|shortcode> <comment-id> [options], gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
     );
     expect(output).not.toContain("Explanation:");
     expect(output).toContain("gram help");
@@ -1854,6 +2171,179 @@ function likersHomePageHtml(): string {
     <input name="fb_dtsg" value="fake-fb-dtsg">
     <input name="jazoest" value="fake-jazoest">
   </body></html>`;
+}
+
+function repliesPageJson() {
+  return {
+    child_comment_count: 1,
+    child_comments: [
+      {
+        pk: "reply-1",
+        media_id: "123456789",
+        parent_comment_id: "18097100069178844",
+        replied_to_comment_id: "18097100069178844",
+        reply_root_comment_id: "18097100069178844",
+        text: "safe reply",
+        created_at: 1710000000,
+        created_at_utc: 1710000000,
+        comment_like_count: 4,
+        child_comment_index: 0,
+        is_ranked_comment: true,
+        user: {
+          pk_id: "111",
+          username: "alice",
+          full_name: "Alice Example",
+          is_private: false,
+          is_verified: true,
+          email: "secret@example.com",
+          phone_number: "+15555555555",
+          profile_pic_url: "https://example.com/private.jpg",
+        },
+      },
+    ],
+    has_more_head_child_comments: true,
+    has_more_tail_child_comments: false,
+    next_min_child_cursor: "min-child-2",
+    parent_comment: {
+      pk: "parent-comment-1",
+      media_id: "123456789",
+      text: "parent comment",
+      created_at: 1709999900,
+      created_at_utc: 1709999900,
+      comment_like_count: 10,
+      child_comment_count: 1,
+      user: {
+        id: "222",
+        username: "bob",
+        full_name: "Bob Example",
+        profile_pic_url: "https://example.com/private.jpg",
+      },
+    },
+    status: "ok",
+    responseSecret: "server-response-value",
+  };
+}
+
+function repliesPageJsonWithReply(options: {
+  replyId?: string;
+  username?: string;
+  fullName?: string;
+  hasMoreHeadChildComments?: boolean;
+  nextMinChildCursor?: string | undefined;
+}) {
+  const nextMinChildCursor =
+    options.nextMinChildCursor === undefined
+      ? "min-child-2"
+      : options.nextMinChildCursor;
+  return {
+    child_comment_count: 1,
+    child_comments: [
+      {
+        pk: options.replyId ?? "reply-1",
+        media_id: "123456789",
+        parent_comment_id: "18097100069178844",
+        replied_to_comment_id: "18097100069178844",
+        reply_root_comment_id: "18097100069178844",
+        text: "safe reply",
+        created_at: 1710000000,
+        created_at_utc: 1710000000,
+        comment_like_count: 4,
+        child_comment_index: 0,
+        is_ranked_comment: true,
+        user: {
+          pk_id: "111",
+          username: options.username ?? "alice",
+          full_name:
+            options.fullName ??
+            (options.username === undefined ? "Alice Example" : "Bob Example"),
+          is_private: false,
+          is_verified: options.username === undefined,
+          email: "secret@example.com",
+          phone_number: "+15555555555",
+          profile_pic_url: "https://example.com/private.jpg",
+        },
+      },
+    ],
+    has_more_head_child_comments: options.hasMoreHeadChildComments ?? true,
+    has_more_tail_child_comments: false,
+    ...(nextMinChildCursor === undefined
+      ? {}
+      : { next_min_child_cursor: nextMinChildCursor }),
+    parent_comment: {
+      pk: "parent-comment-1",
+      media_id: "123456789",
+      text: "parent comment",
+      created_at: 1709999900,
+      created_at_utc: 1709999900,
+      comment_like_count: 10,
+      child_comment_count: 1,
+      user: {
+        id: "222",
+        username: "bob",
+        full_name: "Bob Example",
+        profile_pic_url: "https://example.com/private.jpg",
+      },
+    },
+    status: "ok",
+    responseSecret: "server-response-value",
+  };
+}
+
+function commentsPageJson(
+  options: {
+    commentId?: string;
+    username?: string;
+    hasMoreComments?: boolean;
+    hasMoreHeadloadComments?: boolean;
+    nextMinId?: string | undefined;
+    nextMaxId?: string | undefined;
+  } = {},
+) {
+  const nextMinId =
+    options.nextMinId === undefined ? "min-2" : options.nextMinId;
+  return {
+    comment_count: 42,
+    comments: [
+      {
+        pk: options.commentId ?? "comment-1",
+        media_id: "123456789",
+        text: "safe comment",
+        created_at: 1710000000,
+        created_at_utc: 1710000000,
+        comment_like_count: 3,
+        child_comment_count: 1,
+        user: {
+          pk_id: "111",
+          username: options.username ?? "alice",
+          full_name:
+            options.username === undefined ? "Alice Example" : "Bob Example",
+          is_private: false,
+          is_verified: options.username === undefined,
+          email: "secret@example.com",
+          phone_number: "+15555555555",
+          profile_pic_url: "https://example.com/private.jpg",
+        },
+      },
+    ],
+    caption: {
+      pk: "caption-1",
+      text: "safe caption",
+      user: {
+        id: "222",
+        username: "bob",
+        full_name: "Bob Example",
+        profile_pic_url: "https://example.com/private.jpg",
+      },
+    },
+    has_more_comments: options.hasMoreComments ?? false,
+    has_more_headload_comments: options.hasMoreHeadloadComments ?? true,
+    ...(nextMinId === undefined ? {} : { next_min_id: nextMinId }),
+    ...(options.nextMaxId === undefined
+      ? {}
+      : { next_max_id: options.nextMaxId }),
+    threading_enabled: true,
+    responseSecret: "server-response-value",
+  };
 }
 
 function timelineHomePageHtml(): string {

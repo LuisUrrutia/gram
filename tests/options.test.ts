@@ -111,7 +111,10 @@ describe("CLI option parsing", () => {
   });
 
   it("rejects unknown commands with setup guidance", () => {
-    expect(() => parseCliArgs(["unknown"])).toThrow("gram setup");
+    expect(() => parseCliArgs(["unknown"])).toThrow(
+      "gram comments <media-id|post-url|shortcode>",
+    );
+    expect(() => parseCliArgs(["unknown"])).toThrow("gram replies");
   });
 
   it("parses whoami with browser cookie options", () => {
@@ -479,6 +482,194 @@ describe("CLI option parsing", () => {
     }
     expect(() => parseCliArgs(["timeline", "extra"])).toThrow(
       "gram timeline [options]",
+    );
+  });
+
+  it("parses comments with target, limits, all mode, cursors, and cookie options", () => {
+    expect(parseCliArgs(["comments", "123456789"])).toEqual({
+      kind: "comments",
+      options: { target: "123456789", limit: 20 },
+    });
+    expect(parseCliArgs(["comments", "123456789", "--all"])).toEqual({
+      kind: "comments",
+      options: { target: "123456789", limit: 20, all: true },
+    });
+    expect(
+      parseCliArgs([
+        "comments",
+        "https://www.instagram.com/p/BA/",
+        "-n",
+        "10",
+        "--min-id",
+        "min-2",
+        "--max-id",
+        "max-2",
+        "--page-size",
+        "50",
+        "--cookie-header",
+        "sessionid=fake-session",
+        "--user-agent",
+        "fake-agent",
+      ]),
+    ).toEqual({
+      kind: "comments",
+      options: {
+        target: "https://www.instagram.com/p/BA/",
+        limit: 10,
+        minId: "min-2",
+        maxId: "max-2",
+        pageSize: 50,
+        cookieHeader: "sessionid=fake-session",
+        userAgent: "fake-agent",
+      },
+    });
+    expect(parseCliArgs(["comments", "BA"])).toEqual({
+      kind: "comments",
+      options: { target: "BA", limit: 20 },
+    });
+    expect(
+      parseCliArgs(["comments", "BA", "--all", "--page-size", "60"]),
+    ).toEqual({
+      kind: "comments",
+      options: { target: "BA", limit: 20, all: true, pageSize: 60 },
+    });
+  });
+
+  it("parses command-specific comments help", () => {
+    expect(parseCliArgs(["help", "comments"])).toEqual({
+      kind: "help",
+      topic: "comments",
+    });
+    expect(parseCliArgs(["comments", "--help"])).toEqual({
+      kind: "help",
+      topic: "comments",
+    });
+  });
+
+  it("parses replies with target, limit, cursor, and cookie options", () => {
+    expect(parseCliArgs(["replies", "123456789", "18097100069178844"])).toEqual(
+      {
+        kind: "replies",
+        options: {
+          target: "123456789",
+          commentId: "18097100069178844",
+          limit: 20,
+        },
+      },
+    );
+    expect(
+      parseCliArgs([
+        "replies",
+        "https://www.instagram.com/p/BA/",
+        "18097100069178844",
+        "-n",
+        "10",
+        "--min-id",
+        "min-2",
+        "--cookie-header",
+        "sessionid=fake-session",
+        "--user-agent",
+        "fake-agent",
+      ]),
+    ).toEqual({
+      kind: "replies",
+      options: {
+        target: "https://www.instagram.com/p/BA/",
+        commentId: "18097100069178844",
+        limit: 10,
+        minId: "min-2",
+        cookieHeader: "sessionid=fake-session",
+        userAgent: "fake-agent",
+      },
+    });
+
+    expect(parseCliArgs(["replies", "BA", "123456789", "--all"])).toEqual({
+      kind: "replies",
+      options: { target: "BA", commentId: "123456789", limit: 20, all: true },
+    });
+
+    expect(
+      parseCliArgs([
+        "replies",
+        "BA",
+        "123456789",
+        "--all",
+        "--page-size",
+        "50",
+      ]),
+    ).toEqual({
+      kind: "replies",
+      options: {
+        target: "BA",
+        commentId: "123456789",
+        limit: 20,
+        all: true,
+        pageSize: 50,
+      },
+    });
+  });
+
+  it("parses command-specific replies help", () => {
+    expect(parseCliArgs(["help", "replies"])).toEqual({
+      kind: "help",
+      topic: "replies",
+    });
+    expect(parseCliArgs(["replies", "--help"])).toEqual({
+      kind: "help",
+      topic: "replies",
+    });
+  });
+
+  it("rejects invalid replies limits and target shapes", () => {
+    for (const limit of ["abc", "1.5", "0", "-1", "101"]) {
+      expect(() =>
+        parseCliArgs([
+          "replies",
+          "123456789",
+          "18097100069178844",
+          "--limit",
+          limit,
+        ]),
+      ).toThrow("--limit must be an integer from 1 to 100.");
+    }
+    expect(() => parseCliArgs(["replies"])).toThrow(
+      "Expected command shape: gram replies <media-id|post-url|shortcode> <comment-id> [options].",
+    );
+    expect(() => parseCliArgs(["replies", "123456789"])).toThrow(
+      "Expected command shape: gram replies <media-id|post-url|shortcode> <comment-id> [options].",
+    );
+    expect(() => parseCliArgs(["replies", "one", "two", "three"])).toThrow(
+      "Expected command shape: gram replies <media-id|post-url|shortcode> <comment-id> [options].",
+    );
+    for (const pageSize of ["abc", "1.5", "0", "-1", "101"]) {
+      expect(() =>
+        parseCliArgs([
+          "replies",
+          "123456789",
+          "18097100069178844",
+          "--page-size",
+          pageSize,
+        ]),
+      ).toThrow("--page-size must be an integer from 1 to 100.");
+    }
+  });
+
+  it("rejects invalid comments limits and target shapes", () => {
+    for (const limit of ["abc", "1.5", "0", "-1", "101"]) {
+      expect(() =>
+        parseCliArgs(["comments", "123456789", "--limit", limit]),
+      ).toThrow("--limit must be an integer from 1 to 100.");
+    }
+    for (const pageSize of ["abc", "1.5", "0", "-1", "101"]) {
+      expect(() =>
+        parseCliArgs(["comments", "123456789", "--page-size", pageSize]),
+      ).toThrow("--page-size must be an integer from 1 to 100.");
+    }
+    expect(() => parseCliArgs(["comments"])).toThrow(
+      "Expected command shape: gram comments <media-id|post-url|shortcode> [options].",
+    );
+    expect(() => parseCliArgs(["comments", "one", "two"])).toThrow(
+      "Expected command shape: gram comments <media-id|post-url|shortcode> [options].",
     );
   });
 

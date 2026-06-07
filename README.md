@@ -1,6 +1,6 @@
 # Gram
 
-Gram is a TypeScript ESM CLI for working with the Instagram account you are already logged into. It can show account details, list relationships, list post likers, read the home timeline, inspect one post or reel, manage blocked accounts, set a Note, and update the profile bio.
+Gram is a TypeScript ESM CLI for working with the Instagram account you are already logged into. It can show account details, list relationships, list post likers, read the home timeline, inspect one post or reel, read media comments and replies, manage blocked accounts, set a Note, and update the profile bio.
 
 The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>=22`. When built, linked, or installed from this repo, it exposes the `gram` bin from `dist/index.js`.
 
@@ -11,6 +11,8 @@ The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>
 - Lists accounts that liked one Instagram post.
 - Prints safe fields from the logged-in home timeline.
 - Prints safe details for one Instagram post or reel.
+- Prints safe fields from a media comments page.
+- Prints safe fields from comment replies on a media comment.
 - Lists blocked accounts for the logged-in user.
 - Sets an Instagram Note, with `--dry-run` available for previews.
 - Updates the profile bio, blocks users, and unblocks users only after `--yes` confirmation.
@@ -45,9 +47,12 @@ The examples below use `gram` because that is the bin name after the package is 
 
 - `gram note set` sends a live mutation by default. Use `--dry-run` first unless you already mean to update the Note.
 - `gram profile bio set`, `gram blocked block`, and `gram blocked unblock` require `--yes`.
-- Read-only commands are `whoami`, `following`, `followers`, `likers`, `timeline`, `post`, and `blocked list`.
+- Read-only commands are `whoami`, `following`, `followers`, `likers`, `timeline`, `post`, `comments`, `replies`, and `blocked list`.
 - `blocked list` is read-only, but it still makes authenticated private-web requests.
 - Gram does not print raw cookies, session IDs, CSRF tokens, LSD tokens, `fb_dtsg`, `jazoest`, email, phone number, profile image URLs, raw response JSON, or raw private-web payloads.
+- `gram comments` reads comment and caption text plus safe identity and pagination fields only; it does not fetch child comments or print private-web payloads.
+- `gram comments --all` follows headload and tail cursors until comments are exhausted and ignores `--limit` as the stop condition.
+- `gram replies` reads safe parent comment and reply fields from the child comments endpoint only; it does not fetch deeper nested replies or print private-web payloads.
 - Output keeps safe identity fields such as username, display name, user ID, and private or verified markers.
 - Treat `--verbose`, `--media-links`, and live cursor output as sensitive enough that you should not share it casually.
 
@@ -76,6 +81,9 @@ gram followers --user <handle> -n 20
 gram likers https://www.instagram.com/p/DYj22UUMMYZ/ -n 20
 gram timeline -n 20
 gram post <shortcode-or-url>
+gram comments <media-id|post-url|shortcode> -n 20
+gram comments <media-id|post-url|shortcode> --all
+gram replies <media-id|post-url|shortcode> <comment-id> -n 20
 ```
 
 See blocked accounts:
@@ -121,6 +129,23 @@ gram post <shortcode-or-url>
 gram post https://www.instagram.com/reel/<shortcode>/ --media-links
 ```
 
+Read comments for a media id, post URL, or shortcode, then continue with the cursor Gram prints when another page is available:
+
+```sh
+gram comments https://www.instagram.com/p/<shortcode>/ -n 20
+gram comments <media-id> --min-id '<cursor-from-previous-output>'
+gram comments <media-id> --max-id '<cursor-from-previous-output>'
+gram comments <media-id> --all --page-size 50
+```
+
+Read replies for a parent comment, then continue with the cursor Gram prints when another page is available:
+
+```sh
+gram replies https://www.instagram.com/p/<shortcode>/ <comment-id> -n 20
+gram replies <media-id> <comment-id> --min-id '<cursor-from-previous-output>'
+gram replies <media-id> <comment-id> --all --page-size 50
+```
+
 Preview a Note first. Remove `--dry-run` only when you mean to update the live Instagram Note:
 
 ```sh
@@ -145,6 +170,8 @@ gram followers [options]
 gram likers <post-url-or-shortcode> [options]
 gram timeline [options]
 gram post <shortcode-or-url> [options]
+gram comments <media-id|post-url|shortcode> [options]
+gram replies <media-id|post-url|shortcode> <comment-id> [options]
 gram note set <text> [options]
 gram profile bio set <text> --yes [options]
 gram blocked list [options]
@@ -224,6 +251,31 @@ Useful options:
 - `--full-caption`
 - `--media-links`
 - `--verbose`
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+
+### `gram comments`
+
+Lists safe fields from an Instagram media comments page using read-only comments requests. The target can be a numeric media ID, a bare shortcode, or an Instagram `/p/`, `/reel/`, or `/tv/` URL. Shortcodes and post URLs resolve locally before fetching comments. If another page is available, Gram prints a follow-up `gram comments <media-id> --min-id ...` or `--max-id ...` command. With `--all`, Gram keeps following headload and tail cursors until comments are exhausted and ignores `--limit` as the stop condition.
+
+Useful options:
+
+- `-n, --limit <count>` from 1 to 100, default 20
+- `--all`
+- `--page-size <count>` from 1 to 100, default 12, or 50 with `--all`
+- `--min-id <cursor>`
+- `--max-id <cursor>`
+- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+
+### `gram replies`
+
+Lists safe fields from a media comment's replies using read-only child comments requests. The target can be a numeric media ID, a bare shortcode, or an Instagram `/p/`, `/reel/`, or `/tv/` URL. The second argument is the parent comment ID. Shortcodes and post URLs resolve locally before fetching replies. If another page is available, Gram prints a follow-up `gram replies <media-id> <comment-id> --min-id ...` command. With `--all`, Gram keeps following head child cursors until replies are exhausted and ignores `--limit` as the stop condition.
+
+Useful options:
+
+- `-n, --limit <count>` from 1 to 100, default 20
+- `--all`
+- `--page-size <count>` from 1 to 100, default 12, or 50 with `--all`
+- `--min-id <cursor>`
 - Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
 
 ### `gram note set`
@@ -318,7 +370,7 @@ node dist/index.js help likers
 node dist/index.js note set "hello" --cookie-header "csrftoken=fake-csrf; ds_user_id=12345; sessionid=fake-session" --lsd fake-lsd --dry-run
 ```
 
-Do not validate `gram note set` without `--dry-run` unless you intend to update the live Instagram Note. Do not live-validate `profile bio set`, `blocked block`, or `blocked unblock` unless you intend to mutate the logged-in account. Avoid casual live validation of `blocked list` or `likers`; they are read-only, but they still use authenticated private-web requests and produce account data.
+Do not validate `gram note set` without `--dry-run` unless you intend to update the live Instagram Note. Do not live-validate `profile bio set`, `blocked block`, or `blocked unblock` unless you intend to mutate the logged-in account. Avoid casual live validation of `blocked list`, `likers`, `comments`, or `replies`; they are read-only, but they still use authenticated private-web requests and produce account data.
 
 ## Technical docs
 
