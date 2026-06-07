@@ -1,159 +1,10 @@
 import { parseArgs } from "node:util";
 import type { SupportedBrowser } from "../lib/cookies/types.js";
-
-export type NoteSetOptions = {
-  text: string;
-  dryRun: boolean;
-  browser?: SupportedBrowser;
-  profile?: string;
-  cookieHeader?: string;
-  actorId?: string;
-  docId?: string;
-  lsd?: string;
-  fbDtsg?: string;
-  jazoest?: string;
-  resolveWebTokens: boolean;
-  userAgent?: string;
-};
-
-export type SetupOptions = {
-  browser?: SupportedBrowser;
-  profile?: string;
-};
-
-export type WhoamiOptions = {
-  browser?: SupportedBrowser;
-  profile?: string;
-  cookieHeader?: string;
-  userAgent?: string;
-};
-
-export type RelationshipListOptions = {
-  user?: string;
-  limit: number;
-  browser?: SupportedBrowser;
-  profile?: string;
-  cookieHeader?: string;
-  userAgent?: string;
-};
-
-export type LikersOptions = {
-  post: string;
-  limit: number;
-  all?: boolean;
-  after?: string;
-  browser?: SupportedBrowser;
-  profile?: string;
-  cookieHeader?: string;
-  userAgent?: string;
-};
-
-export type TimelineOptions = {
-  limit: number;
-  after?: string;
-  docId?: string;
-  fullCaptions?: boolean;
-  mediaLinks?: boolean;
-  verbose?: boolean;
-  browser?: SupportedBrowser;
-  profile?: string;
-  cookieHeader?: string;
-  userAgent?: string;
-};
-
-export type PostOptions = {
-  shortcodeOrUrl: string;
-  docId?: string;
-  fullCaption?: boolean;
-  mediaLinks?: boolean;
-  verbose?: boolean;
-  browser?: SupportedBrowser;
-  profile?: string;
-  cookieHeader?: string;
-  userAgent?: string;
-};
-
-export type CommentsOptions = {
-  target: string;
-  limit: number;
-  all?: boolean;
-  pageSize?: number;
-  minId?: string;
-  maxId?: string;
-  browser?: SupportedBrowser;
-  profile?: string;
-  cookieHeader?: string;
-  userAgent?: string;
-};
-
-export type RepliesOptions = {
-  target: string;
-  commentId: string;
-  limit: number;
-  all?: boolean;
-  pageSize?: number;
-  minId?: string;
-  browser?: SupportedBrowser;
-  profile?: string;
-  cookieHeader?: string;
-  userAgent?: string;
-};
-
-export type ProfileBioSetOptions = {
-  text: string;
-  yes: boolean;
-  browser?: SupportedBrowser;
-  profile?: string;
-  cookieHeader?: string;
-  userAgent?: string;
-};
-
-export type BlockedMutationOptions = {
-  target: string;
-  yes: boolean;
-  browser?: SupportedBrowser;
-  profile?: string;
-  cookieHeader?: string;
-  userAgent?: string;
-};
-
-export type BlockedListOptions = {
-  browser?: SupportedBrowser;
-  profile?: string;
-  cookieHeader?: string;
-  userAgent?: string;
-};
-
-export type HelpTopic =
-  | "note"
-  | "whoami"
-  | "setup"
-  | "following"
-  | "followers"
-  | "likers"
-  | "timeline"
-  | "post"
-  | "comments"
-  | "replies"
-  | "profile"
-  | "blocked";
-
-export type ParsedCommand =
-  | { kind: "help"; topic?: HelpTopic }
-  | { kind: "whoami"; options: WhoamiOptions }
-  | { kind: "following"; options: RelationshipListOptions }
-  | { kind: "followers"; options: RelationshipListOptions }
-  | { kind: "likers"; options: LikersOptions }
-  | { kind: "timeline"; options: TimelineOptions }
-  | { kind: "post"; options: PostOptions }
-  | { kind: "comments"; options: CommentsOptions }
-  | { kind: "replies"; options: RepliesOptions }
-  | { kind: "profile-bio-set"; options: ProfileBioSetOptions }
-  | { kind: "blocked-list"; options: BlockedListOptions }
-  | { kind: "blocked-block"; options: BlockedMutationOptions }
-  | { kind: "blocked-unblock"; options: BlockedMutationOptions }
-  | { kind: "note-set"; options: NoteSetOptions }
-  | { kind: "setup"; options: SetupOptions };
+import {
+  expectedCommandShape,
+  isHelpTopic,
+  type ParsedCommand,
+} from "./commandGrammar.js";
 
 const SUPPORTED_BROWSERS = new Set<SupportedBrowser>([
   "chrome",
@@ -217,17 +68,13 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
   }
 
   if (argv.includes("--help") || argv.includes("-h")) {
-    return resource === "note"
-      ? { kind: "help", topic: "note" }
-      : resource === "likers"
-        ? { kind: "help", topic: "likers" }
-        : { kind: "help" };
+    return resource !== undefined && isHelpTopic(resource)
+      ? { kind: "help", topic: resource }
+      : { kind: "help" };
   }
 
   if (resource !== "note" || action !== "set") {
-    throw new Error(
-      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram likers <post-url-or-shortcode>, gram timeline, gram post <shortcode-or-url>, gram comments <media-id|post-url|shortcode> [options], gram replies <media-id|post-url|shortcode> <comment-id> [options], gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
-    );
+    throw new Error(expectedCommandShape("root"));
   }
 
   return parseNoteSetCommand(rest);
@@ -297,9 +144,7 @@ function parseProfileCommand(
     return { kind: "help", topic: "profile" };
   }
   if (action !== "bio" || rest[0] !== "set") {
-    throw new Error(
-      "Expected command shape: gram profile bio set <text> --yes.",
-    );
+    throw new Error(expectedCommandShape("profileBioSet"));
   }
 
   const { values, positionals } = parseArgs({
@@ -346,7 +191,7 @@ function parseBlockedCommand(
     });
 
     if (positionals.length > 0) {
-      throw new Error("Expected command shape: gram blocked list [options].");
+      throw new Error(expectedCommandShape("blockedList"));
     }
 
     return {
@@ -355,9 +200,7 @@ function parseBlockedCommand(
     };
   }
   if (action !== "block" && action !== "unblock") {
-    throw new Error(
-      "Expected command shape: gram blocked list, gram blocked block <id|handle> --yes, or gram blocked unblock <id|handle> --yes.",
-    );
+    throw new Error(expectedCommandShape("blocked"));
   }
 
   const { values, positionals } = parseArgs({
@@ -393,27 +236,12 @@ function parseHelpCommand(
   rest: string[],
 ): ParsedCommand {
   if (rest.length > 0) {
-    throw new Error("Expected command shape: gram help [command].");
+    throw new Error(expectedCommandShape("help"));
   }
   if (topic === undefined) {
     return { kind: "help" };
   }
-  if (
-    topic === "whoami" ||
-    topic === "note" ||
-    topic === "following" ||
-    topic === "followers" ||
-    topic === "likers" ||
-    topic === "timeline" ||
-    topic === "post" ||
-    topic === "comments" ||
-    topic === "replies" ||
-    topic === "profile" ||
-    topic === "blocked"
-  ) {
-    return { kind: "help", topic };
-  }
-  if (topic === "setup") {
+  if (isHelpTopic(topic)) {
     return { kind: "help", topic };
   }
   throw new Error(`Unknown help topic: ${topic}.`);
@@ -446,9 +274,7 @@ function parseLikersCommand(args: string[]): ParsedCommand {
     throw new Error("Likers require an Instagram post URL or shortcode.");
   }
   if (positionals.length > 1) {
-    throw new Error(
-      "Expected command shape: gram likers <post-url-or-shortcode> [options].",
-    );
+    throw new Error(expectedCommandShape("likers"));
   }
   const post = positionals[0];
   if (post === undefined) {
@@ -491,7 +317,7 @@ function parseRelationshipCommand(
   });
 
   if (positionals.length > 0) {
-    throw new Error(`Expected command shape: gram ${kind} [options].`);
+    throw new Error(expectedCommandShape(kind));
   }
 
   const limit = parseRelationshipLimit(values.limit);
@@ -540,7 +366,7 @@ function parseTimelineCommand(args: string[]): ParsedCommand {
   });
 
   if (positionals.length > 0) {
-    throw new Error("Expected command shape: gram timeline [options].");
+    throw new Error(expectedCommandShape("timeline"));
   }
 
   const limit = parseRelationshipLimit(values.limit);
@@ -579,9 +405,7 @@ function parsePostCommand(args: string[]): ParsedCommand {
   });
 
   if (positionals.length !== 1) {
-    throw new Error(
-      "Expected command shape: gram post <shortcode-or-url> [options].",
-    );
+    throw new Error(expectedCommandShape("post"));
   }
   const shortcodeOrUrl = positionals[0];
   if (shortcodeOrUrl === undefined || shortcodeOrUrl.trim().length === 0) {
@@ -626,16 +450,12 @@ function parseCommentsCommand(args: string[]): ParsedCommand {
   });
 
   if (positionals.length !== 1) {
-    throw new Error(
-      "Expected command shape: gram comments <media-id|post-url|shortcode> [options].",
-    );
+    throw new Error(expectedCommandShape("comments"));
   }
 
   const target = positionals[0];
   if (target === undefined || target.trim().length === 0) {
-    throw new Error(
-      "Expected command shape: gram comments <media-id|post-url|shortcode> [options].",
-    );
+    throw new Error(expectedCommandShape("comments"));
   }
 
   const limit = parseRelationshipLimit(values.limit);
@@ -681,9 +501,7 @@ function parseRepliesCommand(args: string[]): ParsedCommand {
   });
 
   if (positionals.length !== 2) {
-    throw new Error(
-      "Expected command shape: gram replies <media-id|post-url|shortcode> <comment-id> [options].",
-    );
+    throw new Error(expectedCommandShape("replies"));
   }
 
   const target = positionals[0];
@@ -694,9 +512,7 @@ function parseRepliesCommand(args: string[]): ParsedCommand {
     commentId === undefined ||
     commentId.trim().length === 0
   ) {
-    throw new Error(
-      "Expected command shape: gram replies <media-id|post-url|shortcode> <comment-id> [options].",
-    );
+    throw new Error(expectedCommandShape("replies"));
   }
 
   const limit = parseRelationshipLimit(values.limit);
@@ -733,7 +549,7 @@ function parseWhoamiCommand(args: string[]): ParsedCommand {
   });
 
   if (positionals.length > 0) {
-    throw new Error("Expected command shape: gram whoami [options].");
+    throw new Error(expectedCommandShape("whoami"));
   }
 
   const browser =
@@ -769,7 +585,7 @@ function parseSetupCommand(args: string[]): ParsedCommand {
   });
 
   if (positionals.length > 0) {
-    throw new Error("Expected command shape: gram setup [options].");
+    throw new Error(expectedCommandShape("setup"));
   }
 
   const browser =

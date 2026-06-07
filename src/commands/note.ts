@@ -1,4 +1,4 @@
-import type { NoteSetOptions } from "../cli/options.js";
+import type { NoteSetOptions } from "../cli/commandGrammar.js";
 import { type CliContext, resolveCliCookies } from "../cli/shared.js";
 import { DEFAULT_USER_AGENT } from "../lib/constants.js";
 import { executeNoteMutation } from "../lib/graphql/client.js";

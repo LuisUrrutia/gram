@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SUPPORTED_HELP_TOPICS } from "../src/cli/commandGrammar.js";
 import { parseCliArgs } from "../src/cli/options.js";
 
 describe("CLI option parsing", () => {
@@ -96,6 +97,15 @@ describe("CLI option parsing", () => {
     expect(() => parseCliArgs(["help", "setup", "extra"])).toThrow(
       "Expected command shape: gram help [command].",
     );
+  });
+
+  it("supports every help topic from the command grammar", () => {
+    for (const topic of SUPPORTED_HELP_TOPICS) {
+      expect(parseCliArgs(["help", topic])).toEqual({
+        kind: "help",
+        topic,
+      });
+    }
   });
 
   it("rejects unsupported setup browsers", () => {

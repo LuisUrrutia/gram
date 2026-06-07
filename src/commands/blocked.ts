@@ -1,7 +1,7 @@
 import type {
   BlockedListOptions,
   BlockedMutationOptions,
-} from "../cli/options.js";
+} from "../cli/commandGrammar.js";
 import { type CliContext, resolveCliCookies } from "../cli/shared.js";
 import {
   type BlockedMutationAction,

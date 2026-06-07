@@ -1,58 +1,33 @@
-import type { HelpTopic } from "./options.js";
+import {
+  ROOT_COMMAND_ROWS,
+  ROOT_USAGE_ROWS,
+  type HelpTopic,
+} from "./commandGrammar.js";
+
+const HELP_TEXT_BY_TOPIC = {
+  note: noteHelpText,
+  whoami: whoamiHelpText,
+  setup: setupHelpText,
+  following: () => relationshipHelpText("following"),
+  followers: () => relationshipHelpText("followers"),
+  likers: likersHelpText,
+  timeline: timelineHelpText,
+  post: postHelpText,
+  comments: commentsHelpText,
+  replies: repliesHelpText,
+  profile: profileHelpText,
+  blocked: blockedHelpText,
+} satisfies Record<HelpTopic, () => string>;
 
 export function helpText(topic?: HelpTopic): string {
-  if (topic === "whoami") {
-    return whoamiHelpText();
-  }
-  if (topic === "note") {
-    return noteHelpText();
-  }
-  if (topic === "setup") {
-    return setupHelpText();
-  }
-  if (topic === "following" || topic === "followers") {
-    return relationshipHelpText(topic);
-  }
-  if (topic === "likers") {
-    return likersHelpText();
-  }
-  if (topic === "timeline") {
-    return timelineHelpText();
-  }
-  if (topic === "post") {
-    return postHelpText();
-  }
-  if (topic === "comments") {
-    return commentsHelpText();
-  }
-  if (topic === "replies") {
-    return repliesHelpText();
-  }
-  if (topic === "profile") {
-    return profileHelpText();
-  }
-  if (topic === "blocked") {
-    return blockedHelpText();
+  if (topic !== undefined) {
+    return HELP_TEXT_BY_TOPIC[topic]();
   }
 
   return `gram
 
 Usage:
-  gram note set <text> [options]
-  gram whoami [options]
-  gram following [options]
-  gram followers [options]
-  gram likers <post-url-or-shortcode> [options]
-  gram timeline [options]
-  gram post <shortcode-or-url> [options]
-  gram comments <media-id|post-url|shortcode> [options]
-  gram replies <media-id|post-url|shortcode> <comment-id> [options]
-  gram profile bio set <text> --yes [options]
-  gram blocked list [options]
-  gram blocked block <id|handle> --yes [options]
-  gram blocked unblock <id|handle> --yes [options]
-  gram setup [options]
-  gram help [command]
+  ${ROOT_USAGE_ROWS.join("\n  ")}
 
 Safety:
   gram note set sends the live Instagram Note mutation by default.
@@ -69,21 +44,7 @@ Safety:
   blocked list is read-only but still requires authenticated cookies containing sessionid plus csrftoken.
 
 Commands:
-  note set <text>    Prepare or send an Instagram Note update
-  whoami             Show the logged-in Instagram account
-  following          List accounts the target user follows
-  followers          List accounts following the target user
-  likers             List accounts that liked one media item
-  timeline           List safe fields from the logged-in home timeline
-  post               Show safe details for one Instagram post or reel
-  comments           List safe fields from a media comments page
-  replies            List safe fields from a comment replies page
-  profile bio set    Update the logged-in profile biography
-  blocked list       List blocked accounts for the logged-in user
-  blocked block      Block an Instagram user id or handle
-  blocked unblock    Unblock an Instagram user id or handle
-  setup              Detect and save the active Instagram cookie source
-  help [command]     Show root or command-specific help
+  ${ROOT_COMMAND_ROWS.join("\n  ")}
 
 Cookie options for read-only commands and confirmed private-web mutations:
   --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
