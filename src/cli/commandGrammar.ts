@@ -27,6 +27,13 @@ export type NoteSetOptions = {
   userAgent?: string;
 };
 
+export type NoteGetOptions = {
+  browser?: SupportedBrowser;
+  profile?: string;
+  cookieHeader?: string;
+  userAgent?: string;
+};
+
 export type SetupOptions = {
   browser?: SupportedBrowser;
   profile?: string;
@@ -149,5 +156,6 @@ export type ParsedCommand =
   | { kind: "blocked-list"; options: BlockedListOptions }
   | { kind: "blocked-block"; options: BlockedMutationOptions }
   | { kind: "blocked-unblock"; options: BlockedMutationOptions }
+  | { kind: "note-get"; options: NoteGetOptions }
   | { kind: "note-set"; options: NoteSetOptions }
   | { kind: "setup"; options: SetupOptions };

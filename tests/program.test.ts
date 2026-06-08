@@ -962,6 +962,7 @@ describe("program help output", () => {
     await expect(run([], {})).resolves.toBe(0);
 
     const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("gram note [options]");
     expect(output).toContain("gram note set <text>");
     expect(output).toContain("gram whoami");
     expect(output).toContain("gram following");
@@ -983,6 +984,9 @@ describe("program help output", () => {
       "Cookie options for read-only commands and confirmed private-web mutations",
     );
     expect(output).not.toContain("Shared cookie options");
+    expect(output).toContain(
+      "gram note reads and prints the current Instagram Note without mutating it",
+    );
     expect(output).toContain(
       "gram note set sends the live Instagram Note mutation by default",
     );
@@ -1009,13 +1013,33 @@ describe("program help output", () => {
     );
   });
 
-  it("prints note help with dry-run and cookie env guidance", async () => {
+  it("prints note help with separate read-only and mutation options", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
     await expect(run(["help", "note"], {})).resolves.toBe(0);
 
     const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("gram note [options]");
     expect(output).toContain("gram note set");
+    expect(output).toContain("fetches the current Instagram Note");
+    expect(output).toContain("No current Instagram Note found.");
+    expect(output).toContain("Read-only gram note options:");
+    expect(output).toContain("gram note set mutation options:");
+
+    const readOnlyOptions = output.slice(
+      output.indexOf("Read-only gram note options:"),
+      output.indexOf("gram note set mutation options:"),
+    );
+    expect(readOnlyOptions).toContain("--browser");
+    expect(readOnlyOptions).toContain("--cookie-header");
+    expect(readOnlyOptions).not.toContain("--actor-id");
+    expect(readOnlyOptions).not.toContain("--doc-id");
+    expect(readOnlyOptions).not.toContain("--lsd");
+    expect(readOnlyOptions).not.toContain("--fb-dtsg");
+    expect(readOnlyOptions).not.toContain("--jazoest");
+    expect(readOnlyOptions).not.toContain("--resolve-web-tokens");
+    expect(readOnlyOptions).not.toContain("--dry-run");
+
     expect(output).toContain("--dry-run");
     expect(output).toContain("Live sends auto-discover missing web tokens");
     expect(output).toContain("dry-run never does");
@@ -1939,6 +1963,158 @@ describe("program relationship commands", () => {
   });
 });
 
+describe("program note get", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("prints only safe current note fields from synthetic data", async () => {
+    const html = readFileSync(join(fixturesDir, "instagram-home.html"), "utf8");
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(responseText(html))
+      .mockResolvedValueOnce(
+        responseJson({
+          data: {
+            xdt_get_inbox_tray_items: {
+              inbox_tray_items: [
+                {
+                  note_dict: {
+                    text: "reading fixtures",
+                    created_at: "1790000000",
+                    profile_pic_url: "https://cdn.example/private.jpg",
+                  },
+                  rawCookieEcho: "fake-session",
+                },
+              ],
+            },
+          },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "note",
+        "--cookie-header",
+        "csrftoken=fake-csrf; ds_user_id=12345; sessionid=fake-session",
+      ]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://www.instagram.com/");
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe("GET");
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe(
+      "https://www.instagram.com/api/graphql",
+    );
+    expect(fetchImpl.mock.calls[1]?.[1]?.method).toBe("POST");
+    expect(fetchImpl.mock.calls[1]?.[1]?.headers).toMatchObject({
+      "x-fb-lsd": "fake-lsd-token",
+      "x-fb-friendly-name": "PolarisProfileNoteBubbleQuery",
+    });
+    const body = fetchImpl.mock.calls[1]?.[1]?.body;
+    expect(body).toBeInstanceOf(URLSearchParams);
+    expect((body as URLSearchParams).get("fb_api_caller_class")).toBe(
+      "RelayModern",
+    );
+    expect((body as URLSearchParams).get("fb_api_req_friendly_name")).toBe(
+      "PolarisProfileNoteBubbleQuery",
+    );
+    expect((body as URLSearchParams).get("doc_id")).toBe("35764301849850753");
+    expect((body as URLSearchParams).get("variables")).toBe(
+      JSON.stringify({ user_id: "12345" }),
+    );
+    expect((body as URLSearchParams).get("server_timestamps")).toBe("true");
+    expect((body as URLSearchParams).get("lsd")).toBe("fake-lsd-token");
+    expect((body as URLSearchParams).get("fb_dtsg")).toBe("fake-fb-dtsg-token");
+    expect((body as URLSearchParams).get("jazoest")).toBe("fake-jazoest-token");
+
+    const output = String(log.mock.calls[0]?.[0]);
+    expect(output).toContain("note: reading fixtures");
+    expect(output).toContain("created_at: 1790000000");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+    expect(output).not.toContain("profile_pic_url");
+    expect(output).not.toContain("cdn.example");
+    expect(output).not.toContain("rawCookieEcho");
+  });
+
+  it("does not fall through to the note mutation when no current note exists", async () => {
+    const html = readFileSync(join(fixturesDir, "instagram-home.html"), "utf8");
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(responseText(html))
+      .mockResolvedValueOnce(
+        responseJson({
+          data: {
+            xdt_get_inbox_tray_items: {
+              inbox_tray_items: [],
+            },
+          },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchImpl);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "note",
+        "--cookie-header",
+        "csrftoken=fake-csrf; ds_user_id=12345; sessionid=fake-session",
+      ]),
+    ).resolves.toBe(0);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://www.instagram.com/");
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe(
+      "https://www.instagram.com/api/graphql",
+    );
+    const body = fetchImpl.mock.calls[1]?.[1]?.body;
+    expect(body).toBeInstanceOf(URLSearchParams);
+    expect((body as URLSearchParams).get("fb_api_caller_class")).toBe(
+      "RelayModern",
+    );
+    expect((body as URLSearchParams).get("fb_api_req_friendly_name")).toBe(
+      "PolarisProfileNoteBubbleQuery",
+    );
+    expect((body as URLSearchParams).get("doc_id")).toBe("35764301849850753");
+    expect((body as URLSearchParams).get("server_timestamps")).toBe("true");
+    const variables = String((body as URLSearchParams).get("variables"));
+    expect(variables).toContain("user_id");
+    expect(variables).not.toContain("note_create_params");
+    expect(variables).not.toContain("client_mutation_id");
+    expect(String(log.mock.calls[0]?.[0])).toBe(
+      "No current Instagram Note found.",
+    );
+  });
+
+  it("fails before network when note cookies lack ds_user_id", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchImpl);
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    await expect(
+      run([
+        "note",
+        "--cookie-header",
+        "csrftoken=fake-csrf; sessionid=fake-session",
+      ]),
+    ).resolves.toBe(1);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const output = String(error.mock.calls[0]?.[0]);
+    expect(output).toContain(
+      "Note lookup requires cookies containing ds_user_id.",
+    );
+    expect(output).toContain("gram help note");
+    expect(output).not.toContain("fake-session");
+    expect(output).not.toContain("fake-csrf");
+  });
+});
+
 describe("program note set dry-run", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -2122,7 +2298,7 @@ describe("program failure output", () => {
 
     const output = String(error.mock.calls[0]?.[0]);
     expect(output).toContain(
-      "Expected command shape: gram note set <text>, gram whoami, gram following, gram followers, gram likers <post-url-or-shortcode>, gram timeline, gram post <shortcode-or-url>, gram comments <media-id|post-url|shortcode> [options], gram replies <media-id|post-url|shortcode> <comment-id> [options], gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
+      "Expected command shape: gram note, gram note set <text>, gram whoami, gram following, gram followers, gram likers <post-url-or-shortcode>, gram timeline, gram post <shortcode-or-url>, gram comments <media-id|post-url|shortcode> [options], gram replies <media-id|post-url|shortcode> <comment-id> [options], gram profile bio set <text> --yes, gram blocked list, gram blocked block <id|handle> --yes, gram blocked unblock <id|handle> --yes, or gram setup.",
     );
     expect(output).not.toContain("Explanation:");
     expect(output).toContain("gram help");

@@ -68,16 +68,45 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
     return parseBlockedCommand(action, rest);
   }
 
+  if (resource === "note") {
+    return parseNoteCommand(action, rest);
+  }
+
   if (argv.includes("--help") || argv.includes("-h")) {
     const topic = helpTopicForRootCommand(resource);
     return topic !== undefined ? { kind: "help", topic } : { kind: "help" };
   }
 
-  if (resource !== "note" || action !== "set") {
-    throw new Error(expectedCommandShape("root"));
+  throw new Error(expectedCommandShape("root"));
+}
+
+function parseNoteCommand(
+  action: string | undefined,
+  rest: string[],
+): ParsedCommand {
+  const args = [action, ...rest].filter(isDefined);
+  if (args.includes("--help") || args.includes("-h")) {
+    return { kind: "help", topic: "note" };
   }
 
-  return parseNoteSetCommand(rest);
+  if (action === "set") {
+    return parseNoteSetCommand(rest);
+  }
+
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: commonCookieOptions(),
+  });
+
+  if (positionals.length > 0) {
+    throw new Error(expectedCommandShape("note"));
+  }
+
+  return {
+    kind: "note-get",
+    options: parseCookieLikeOptions(values),
+  };
 }
 
 function parseNoteSetCommand(args: string[]): ParsedCommand {

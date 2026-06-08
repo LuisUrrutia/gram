@@ -30,6 +30,7 @@ Usage:
   ${ROOT_USAGE_ROWS.join("\n  ")}
 
 Safety:
+  gram note reads and prints the current Instagram Note without mutating it.
   gram note set sends the live Instagram Note mutation by default.
   Use --dry-run to preview without sending a request.
   Live sends auto-discover missing web tokens; dry-run never does.
@@ -74,17 +75,32 @@ Options:
 }
 
 function noteHelpText(): string {
-  return `gram note set
+  return `gram note
 
 Usage:
+  gram note [options]
   gram note set <text> [options]
 
+Description:
+  gram note fetches the current Instagram Note using authenticated read-only GraphQL.
+  Output includes only note text and created timestamp/date when present.
+  If no Note is present, Gram prints: No current Instagram Note found.
+
 Safety:
+  gram note is read-only and never prints cookies, tokens, raw JSON, profile image URLs, or unrelated payload fields.
   gram note set sends the live Instagram Note mutation by default.
   Use --dry-run to preview without sending a request.
   Live sends auto-discover missing web tokens; dry-run never does.
 
-Options:
+Read-only gram note options:
+  --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
+  --profile <name>                                Browser profile name
+  --cookie-header <header>                        Manual Cookie header (never printed)
+  --user-agent <ua>                               User-Agent override
+  -h, --help                                      Show this help
+
+gram note set mutation options:
+  --dry-run                                       Preview the note request without sending it
   --browser <chrome|arc|brave|safari|firefox>      Load cookies from a browser source
   --profile <name>                                Browser profile name
   --cookie-header <header>                        Manual Cookie header (never printed)
@@ -95,7 +111,6 @@ Options:
   --jazoest <token>                               jazoest token override
   --resolve-web-tokens                            Force live web-token discovery; ignored by dry-run
   --user-agent <ua>                               User-Agent override
-  --dry-run                                       Preview the note request without sending it
   -h, --help                                      Show this help
 
 Environment:

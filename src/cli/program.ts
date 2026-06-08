@@ -1,7 +1,7 @@
 import { runBlockedList, runBlockedMutation } from "../commands/blocked.js";
 import { runComments } from "../commands/comments.js";
 import { runLikers } from "../commands/likers.js";
-import { runNoteSet } from "../commands/note.js";
+import { runNoteGet, runNoteSet } from "../commands/note.js";
 import { runPost } from "../commands/post.js";
 import { runProfileBioSet } from "../commands/profile.js";
 import { runRelationships } from "../commands/relationships.js";
@@ -89,8 +89,17 @@ export async function run(
       return 0;
     }
 
-    await runNoteSet(command.options, ctx);
-    return 0;
+    if (command.kind === "note-get") {
+      await runNoteGet(command.options, ctx);
+      return 0;
+    }
+
+    if (command.kind === "note-set") {
+      await runNoteSet(command.options, ctx);
+      return 0;
+    }
+
+    throw new Error("Unsupported command.");
   } catch (error) {
     console.error(formatCliError(error, argv));
     return 1;

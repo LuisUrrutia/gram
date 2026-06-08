@@ -1,13 +1,45 @@
-import type { NoteSetOptions } from "../cli/commandGrammar.js";
+import type { NoteGetOptions, NoteSetOptions } from "../cli/commandGrammar.js";
 import { type CliContext, resolveCliCookies } from "../cli/shared.js";
 import { DEFAULT_USER_AGENT } from "../lib/constants.js";
 import { executeNoteMutation } from "../lib/graphql/client.js";
 import type { ActorSource } from "../lib/graphql/client.js";
 import {
+  fetchCurrentNote,
+  formatCurrentNote,
+} from "../lib/graphql/noteQuery.js";
+import {
   extractCookieTokens,
   mergeTokens,
   resolveWebTokens,
 } from "../lib/graphql/tokens.js";
+
+export async function runNoteGet(
+  options: NoteGetOptions,
+  ctx: CliContext,
+): Promise<void> {
+  const cookies = await resolveCliCookies(options, ctx);
+  const tokens = extractCookieTokens(cookies.header);
+  if (tokens.sessionid === undefined || tokens.sessionid.length === 0) {
+    throw new Error("Note lookup requires cookies containing sessionid.");
+  }
+  if (tokens.dsUserId === undefined || tokens.dsUserId.length === 0) {
+    throw new Error("Note lookup requires cookies containing ds_user_id.");
+  }
+  const webTokens = await resolveWebTokens(
+    cookies.header,
+    options.userAgent ?? DEFAULT_USER_AGENT,
+  );
+  const mergedTokens = mergeTokens(tokens, webTokens, {});
+  const note = await fetchCurrentNote({
+    cookieHeader: cookies.header,
+    tokens: mergedTokens,
+    ...(options.userAgent === undefined
+      ? {}
+      : { userAgent: options.userAgent }),
+  });
+
+  console.log(formatCurrentNote(note));
+}
 
 export async function runNoteSet(
   options: NoteSetOptions,

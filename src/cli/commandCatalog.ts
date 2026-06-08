@@ -17,14 +17,20 @@ const COMMAND_CATALOG = [
   {
     helpTopic: "note",
     rootOrder: 1,
-    rootUsageRows: ["gram note set <text> [options]"],
+    rootUsageRows: ["gram note [options]", "gram note set <text> [options]"],
     rootCommandRows: [
+      "note               Show the current Instagram Note",
       "note set <text>    Prepare or send an Instagram Note update",
     ],
-    rootShapeFragments: ["gram note set <text>"],
-    shapes: [],
+    rootShapeFragments: ["gram note", "gram note set <text>"],
+    shapes: [
+      {
+        key: "note",
+        text: "gram note [options] or gram note set <text> [options].",
+      },
+    ],
     helpGuidance:
-      "Run `gram help note` for note usage, cookie options, execution behavior, and dry-run guidance.",
+      "Run `gram help note` for note usage, cookie options, read-only output, execution behavior, and dry-run guidance.",
   },
   {
     helpTopic: "whoami",

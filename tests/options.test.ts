@@ -9,6 +9,17 @@ import { helpText } from "../src/cli/help.js";
 import { parseCliArgs } from "../src/cli/options.js";
 
 describe("CLI option parsing", () => {
+  it("parses note as a read-only current note lookup", () => {
+    expect(parseCliArgs(["note"])).toEqual({
+      kind: "note-get",
+      options: {},
+    });
+    expect(parseCliArgs(["note", "--browser", "chrome"])).toEqual({
+      kind: "note-get",
+      options: { browser: "chrome" },
+    });
+  });
+
   it("parses note set as live execution unless dry-run is present", () => {
     expect(
       parseCliArgs(["note", "set", "hello", "--browser", "chrome"]),
@@ -160,7 +171,7 @@ describe("CLI option parsing", () => {
       "Run `gram help` for available commands.",
     );
     expect(() => parseCliArgs(["unknown"])).toThrow(
-      "gram note set <text>, gram whoami, gram following, gram followers",
+      "gram note, gram note set <text>, gram whoami, gram following, gram followers",
     );
   });
 
@@ -171,6 +182,10 @@ describe("CLI option parsing", () => {
   });
 
   it("prioritizes help flags over note and blocked mutation parsing", () => {
+    expect(parseCliArgs(["note", "--help"])).toEqual({
+      kind: "help",
+      topic: "note",
+    });
     expect(parseCliArgs(["note", "set", "--help"])).toEqual({
       kind: "help",
       topic: "note",
@@ -187,6 +202,15 @@ describe("CLI option parsing", () => {
       kind: "help",
       topic: "blocked",
     });
+  });
+
+  it("rejects unknown note positionals without adding a get alias", () => {
+    expect(() => parseCliArgs(["note", "extra"])).toThrow(
+      "Expected command shape: gram note [options] or gram note set <text> [options].",
+    );
+    expect(() => parseCliArgs(["note", "get"])).toThrow(
+      "Expected command shape: gram note [options] or gram note set <text> [options].",
+    );
   });
 
   it("rejects setup positionals", () => {

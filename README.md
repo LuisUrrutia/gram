@@ -1,6 +1,6 @@
 # Gram
 
-Gram is a TypeScript ESM CLI for working with the Instagram account you are already logged into. It can show account details, list relationships, list post likers, read the home timeline, inspect one post or reel, read media comments and replies, manage blocked accounts, set a Note, and update the profile bio.
+Gram is a TypeScript ESM CLI for working with the Instagram account you are already logged into. It can show account details, list relationships, list post likers, read the home timeline, inspect one post or reel, read media comments and replies, manage blocked accounts, read or set a Note, and update the profile bio.
 
 The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>=22`. When built, linked, or installed from this repo, it exposes the `gram` bin from `dist/index.js`.
 
@@ -14,7 +14,7 @@ The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>
 - Prints safe fields from a media comments page.
 - Prints safe fields from comment replies on a media comment.
 - Lists blocked accounts for the logged-in user.
-- Sets an Instagram Note, with `--dry-run` available for previews.
+- Reads the current Instagram Note and sets an Instagram Note, with `--dry-run` available for set previews.
 - Updates the profile bio, blocks users, and unblocks users only after `--yes` confirmation.
 - Loads cookies from Chrome, Arc, Brave, Safari, Firefox, a manual Cookie header, an environment variable, or saved config.
 
@@ -45,9 +45,10 @@ The examples below use `gram` because that is the bin name after the package is 
 
 ## Safety and privacy
 
+- `gram note` is read-only and prints only the current Note text plus created timestamp/date when present.
 - `gram note set` sends a live mutation by default. Use `--dry-run` first unless you already mean to update the Note.
 - `gram profile bio set`, `gram blocked block`, and `gram blocked unblock` require `--yes`.
-- Read-only commands are `whoami`, `following`, `followers`, `likers`, `timeline`, `post`, `comments`, `replies`, and `blocked list`.
+- Read-only commands are `whoami`, `following`, `followers`, `likers`, `timeline`, `post`, `comments`, `replies`, `note`, and `blocked list`.
 - `blocked list` is read-only, but it still makes authenticated private-web requests.
 - Gram does not print raw cookies, session IDs, CSRF tokens, LSD tokens, `fb_dtsg`, `jazoest`, email, phone number, profile image URLs, raw response JSON, or raw private-web payloads.
 - `gram comments` reads comment and caption text plus safe identity and pagination fields only; it does not fetch child comments or print private-web payloads.
@@ -67,9 +68,10 @@ gram setup --browser chrome
 gram whoami
 ```
 
-Preview a Note without sending it:
+Read a Note, or preview a Note change without sending it:
 
 ```sh
+gram note
 gram note set "gm" --dry-run
 ```
 
@@ -146,9 +148,10 @@ gram replies <media-id> <comment-id> --min-id '<cursor-from-previous-output>'
 gram replies <media-id> <comment-id> --all --page-size 50
 ```
 
-Preview a Note first. Remove `--dry-run` only when you mean to update the live Instagram Note:
+Read the current Note, then preview changes first. Remove `--dry-run` only when you mean to update the live Instagram Note:
 
 ```sh
+gram note
 gram note set "working on it" --dry-run
 ```
 
@@ -172,6 +175,7 @@ gram timeline [options]
 gram post <shortcode-or-url> [options]
 gram comments <media-id|post-url|shortcode> [options]
 gram replies <media-id|post-url|shortcode> <comment-id> [options]
+gram note [options]
 gram note set <text> [options]
 gram profile bio set <text> --yes [options]
 gram blocked list [options]
@@ -277,6 +281,19 @@ Useful options:
 - `--page-size <count>` from 1 to 100, default 12, or 50 with `--all`
 - `--min-id <cursor>`
 - Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+
+### `gram note`
+
+Shows the current Instagram Note. This command is read-only and uses `ds_user_id` from cookies as the target user id. Mutation options such as `--dry-run`, `--actor-id`, `--doc-id`, `--lsd`, `--fb-dtsg`, `--jazoest`, and `--resolve-web-tokens` are for `gram note set` only.
+
+Useful options:
+
+- `--browser <chrome|arc|brave|safari|firefox>`
+- `--profile <name>`
+- `--cookie-header <header>`
+- `--user-agent <ua>`
+
+Output includes only the note text and created timestamp/date when present. If no Note is present, Gram prints `No current Instagram Note found.` It never prints raw cookies, tokens, raw JSON, profile image URLs, or unrelated payload fields.
 
 ### `gram note set`
 
