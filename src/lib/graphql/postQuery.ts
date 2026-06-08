@@ -1,9 +1,7 @@
 import {
-  DEFAULT_POST_DOC_ID,
-  DEFAULT_POST_FALLBACK_DOC_ID,
-  POST_FALLBACK_FRIENDLY_NAME,
-  POST_FRIENDLY_NAME,
-} from "../constants.js";
+  buildGraphQlOperationBody,
+  encodeGraphQlOperationBody,
+} from "./operations.js";
 
 export type PostQueryInput = {
   shortcode: string;
@@ -23,47 +21,41 @@ export type PostQueryBody = {
 };
 
 export function buildPostQueryVariables(input: PostQueryInput): string {
-  return JSON.stringify({ shortcode: input.shortcode });
+  return buildGraphQlOperationBody({
+    kind: "postPrimary",
+    shortcode: input.shortcode,
+    ...(input.docId === undefined ? {} : { docId: input.docId }),
+  }).variables;
 }
 
 export function buildPostQueryBody(input: PostQueryInput): PostQueryBody {
-  return {
-    fb_api_caller_class: "RelayModern",
-    fb_api_req_friendly_name: POST_FRIENDLY_NAME,
-    doc_id: input.docId ?? DEFAULT_POST_DOC_ID,
-    variables: buildPostQueryVariables(input),
-  };
+  return buildGraphQlOperationBody({
+    kind: "postPrimary",
+    shortcode: input.shortcode,
+    ...(input.docId === undefined ? {} : { docId: input.docId }),
+  });
 }
 
 export function buildPostFallbackQueryVariables(
   input: PostFallbackQueryInput,
 ): string {
-  return JSON.stringify({
-    data: {
-      container_module: "clips_tab_desktop_page",
-      chaining_media_id: input.shortcode,
-      should_refetch_chaining_media: true,
-    },
-    first: 2,
-    __relay_internal__pv__PolarisAIGMMediaWebLabelEnabledrelayprovider: false,
-  });
+  return buildGraphQlOperationBody({
+    kind: "postFallback",
+    shortcode: input.shortcode,
+    ...(input.docId === undefined ? {} : { docId: input.docId }),
+  }).variables;
 }
 
 export function buildPostFallbackQueryBody(
   input: PostFallbackQueryInput,
 ): PostQueryBody {
-  return {
-    fb_api_caller_class: "RelayModern",
-    fb_api_req_friendly_name: POST_FALLBACK_FRIENDLY_NAME,
-    doc_id: input.docId ?? DEFAULT_POST_FALLBACK_DOC_ID,
-    variables: buildPostFallbackQueryVariables(input),
-  };
+  return buildGraphQlOperationBody({
+    kind: "postFallback",
+    shortcode: input.shortcode,
+    ...(input.docId === undefined ? {} : { docId: input.docId }),
+  });
 }
 
 export function encodePostQueryBody(body: PostQueryBody): URLSearchParams {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(body)) {
-    params.set(key, value);
-  }
-  return params;
+  return encodeGraphQlOperationBody(body);
 }

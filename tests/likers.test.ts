@@ -69,6 +69,8 @@ describe("post likers extraction", () => {
     expect(body.get("fb_dtsg")).toBe("fake-fb-dtsg");
     expect(body.get("jazoest")).toBe("fake-jazoest");
     expect(body.has("query_hash")).toBe(false);
+    expect(body.has("fb_api_caller_class")).toBe(false);
+    expect(body.has("fb_api_req_friendly_name")).toBe(false);
     expect(readPostLikersVariables(fetchImpl)).not.toHaveProperty("shortcode");
   });
 
@@ -167,6 +169,8 @@ describe("post likers extraction", () => {
       id: "3901202929409902105",
     });
     expect(body.has("query_hash")).toBe(false);
+    expect(body.has("fb_api_caller_class")).toBe(false);
+    expect(body.has("fb_api_req_friendly_name")).toBe(false);
     const variables = readPostLikersVariables(fetchImpl);
     expect(variables).not.toHaveProperty("after");
     expect(variables).not.toHaveProperty("max_id");

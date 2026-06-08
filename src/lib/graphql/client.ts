@@ -1,18 +1,8 @@
-import {
-  DEFAULT_DOC_ID,
-  DEFAULT_IG_APP_ID,
-  DEFAULT_USER_AGENT,
-  FRIENDLY_NAME,
-  INSTAGRAM_GRAPHQL_ENDPOINT,
-  INSTAGRAM_HOME_URL,
-} from "../constants.js";
+import { FRIENDLY_NAME } from "../constants.js";
 import type { ResolvedCookies } from "../cookies/types.js";
-import {
-  buildPrivateWebHeaders,
-  requestPrivateWebJson,
-} from "../privateWebRuntime.js";
+import { requestPrivateWebJson } from "../privateWebRuntime.js";
 import { redactHeaders } from "../redaction.js";
-import { buildNoteMutationBody, encodeMutationBody } from "./noteMutation.js";
+import { prepareGraphQlOperationRequest } from "./operations.js";
 import type { InstagramTokens } from "./tokens.js";
 
 export type ActorSource = "--actor-id" | "ds_user_id";
@@ -52,32 +42,28 @@ export type DryRunSummary = {
 };
 
 export function prepareNoteRequest(request: NoteRequest): PreparedNoteRequest {
-  const docId = request.docId ?? DEFAULT_DOC_ID;
-  const body = buildNoteMutationBody({
-    text: request.text,
-    actorId: request.actorId,
-    docId,
-    ...(request.tokens.lsd === undefined ? {} : { lsd: request.tokens.lsd }),
-    ...(request.tokens.fbDtsg === undefined
+  const prepared = prepareGraphQlOperationRequest({
+    operation: {
+      kind: "noteMutation",
+      text: request.text,
+      actorId: request.actorId,
+      ...(request.docId === undefined ? {} : { docId: request.docId }),
+      tokens: request.tokens,
+    },
+    cookieHeader: request.cookies.header,
+    tokens: request.tokens,
+    ...(request.userAgent === undefined
       ? {}
-      : { fbDtsg: request.tokens.fbDtsg }),
-    ...(request.tokens.jazoest === undefined
-      ? {}
-      : { jazoest: request.tokens.jazoest }),
+      : { userAgent: request.userAgent }),
   });
-  const headers = buildExecutionHeaders(
-    request.cookies.header,
-    request.tokens,
-    request.userAgent ?? DEFAULT_USER_AGENT,
-  );
 
   return {
-    endpoint: INSTAGRAM_GRAPHQL_ENDPOINT,
-    method: "POST",
-    docId,
+    endpoint: prepared.endpoint,
+    method: prepared.method,
+    docId: String(prepared.body.get("doc_id")),
     friendlyName: FRIENDLY_NAME,
-    headers,
-    body: encodeMutationBody(body),
+    headers: prepared.headers,
+    body: prepared.body,
   };
 }
 
@@ -130,24 +116,6 @@ export function validateRequiredExecutionInputs(request: NoteRequest): void {
       `Missing required execution input(s): ${missing.join(", ")}.`,
     );
   }
-}
-
-function buildExecutionHeaders(
-  cookieHeader: string,
-  tokens: InstagramTokens,
-  userAgent: string,
-): Record<string, string> {
-  return buildPrivateWebHeaders({
-    cookieHeader,
-    tokens,
-    userAgent,
-    origin: "https://www.instagram.com",
-    referer: INSTAGRAM_HOME_URL,
-    contentType: "application/x-www-form-urlencoded",
-    appId: DEFAULT_IG_APP_ID,
-    csrf: "empty-if-missing",
-    fbLsd: "empty-if-missing",
-  });
 }
 
 function presentTokenNames(tokens: InstagramTokens): string[] {

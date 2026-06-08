@@ -1,17 +1,7 @@
-import {
-  DEFAULT_IG_APP_ID,
-  INSTAGRAM_GRAPHQL_ENDPOINT,
-  INSTAGRAM_HOME_URL,
-} from "./constants.js";
+import { INSTAGRAM_HOME_URL } from "./constants.js";
+import { prepareGraphQlOperationRequest } from "./graphql/operations.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
-import {
-  PRIVATE_WEB_BROWSER_HEADERS,
-  buildPrivateWebHeaders,
-  requestPrivateWebJson,
-} from "./privateWebRuntime.js";
-
-const POST_LIKERS_USER_AGENT =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
+import { requestPrivateWebJson } from "./privateWebRuntime.js";
 
 const INSTAGRAM_SHORTCODE_ALPHABET =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -20,7 +10,6 @@ const SHORTCODE_PATTERN = /^[A-Za-z0-9_-]{1,11}$/;
 const SHORTCODE_ALPHABET_PATTERN = /^[A-Za-z0-9_-]+$/;
 const MEDIA_PK_PATTERN = /^\d+$/;
 const SUPPORTED_POST_PATHS = new Set(["p", "reel", "tv"]);
-const POST_LIKERS_DOC_ID = "24452425501069647";
 const POST_LIKERS_JSON_PARSE_ERROR_MESSAGE =
   "Instagram likers GraphQL response was not valid JSON. Instagram may have returned an HTML login, checkpoint, or rate-limit page.";
 
@@ -93,12 +82,13 @@ async function fetchPostLikersFromDocId(
   limit: number | undefined,
 ): Promise<PostLikersResult> {
   validatePostLikersInputs(input);
+  const prepared = preparePostLikersRequest(input);
 
   const body = await requestPrivateWebJson({
-    endpoint: INSTAGRAM_GRAPHQL_ENDPOINT,
-    method: "POST",
-    headers: buildPostLikersHeaders(input),
-    body: buildPostLikersBody(input),
+    endpoint: prepared.endpoint,
+    method: prepared.method,
+    headers: prepared.headers,
+    body: prepared.body,
     fetchImpl: input.fetchImpl,
     failureMessage: "Instagram likers GraphQL request",
     jsonParseErrorMessage: POST_LIKERS_JSON_PARSE_ERROR_MESSAGE,
@@ -159,23 +149,6 @@ function validatePostLikersInputs(input: FetchPostLikersInput): void {
   if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 100) {
     throw new Error("Likers limit must be an integer from 1 to 100.");
   }
-}
-
-function buildPostLikersBody(input: FetchPostLikersInput): URLSearchParams {
-  const body = new URLSearchParams({
-    doc_id: POST_LIKERS_DOC_ID,
-    variables: JSON.stringify({ id: input.mediaId }),
-  });
-  if (input.tokens.lsd !== undefined) {
-    body.set("lsd", input.tokens.lsd);
-  }
-  if (input.tokens.fbDtsg !== undefined) {
-    body.set("fb_dtsg", input.tokens.fbDtsg);
-  }
-  if (input.tokens.jazoest !== undefined) {
-    body.set("jazoest", input.tokens.jazoest);
-  }
-  return body;
 }
 
 function parseInstagramPostShortcode(input: string): string {
@@ -263,20 +236,16 @@ function parseInstagramPostUrl(input: string): string {
   return shortcode;
 }
 
-function buildPostLikersHeaders(
-  input: FetchPostLikersInput,
-): Record<string, string> {
-  return buildPrivateWebHeaders({
-    accept: "*/*",
-    contentType: "application/x-www-form-urlencoded",
+function preparePostLikersRequest(input: FetchPostLikersInput) {
+  return prepareGraphQlOperationRequest({
+    operation: {
+      kind: "postLikers",
+      mediaId: input.mediaId,
+      tokens: input.tokens,
+    },
     cookieHeader: input.cookieHeader,
-    browserHeaders: PRIVATE_WEB_BROWSER_HEADERS,
-    origin: "https://www.instagram.com",
-    referer: INSTAGRAM_HOME_URL,
-    userAgent: input.userAgent ?? POST_LIKERS_USER_AGENT,
     tokens: input.tokens,
-    appId: DEFAULT_IG_APP_ID,
-    requestedWith: true,
+    ...(input.userAgent === undefined ? {} : { userAgent: input.userAgent }),
   });
 }
 

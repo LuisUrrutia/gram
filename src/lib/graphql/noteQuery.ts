@@ -1,18 +1,13 @@
+import { requestPrivateWebJson } from "../privateWebRuntime.js";
 import {
-  DEFAULT_IG_APP_ID,
-  DEFAULT_USER_AGENT,
-  INSTAGRAM_GRAPHQL_ENDPOINT,
-  INSTAGRAM_HOME_URL,
-} from "../constants.js";
-import {
-  PRIVATE_WEB_BROWSER_HEADERS,
-  buildPrivateWebHeaders,
-  requestPrivateWebJson,
-} from "../privateWebRuntime.js";
+  CURRENT_NOTE_DOC_ID,
+  CURRENT_NOTE_FRIENDLY_NAME,
+  buildGraphQlOperationBody,
+  encodeGraphQlOperationBody,
+  prepareGraphQlOperationRequest,
+} from "./operations.js";
 import type { InstagramTokens } from "./tokens.js";
 
-const NOTE_QUERY_DOC_ID = "35764301849850753";
-const NOTE_QUERY_FRIENDLY_NAME = "PolarisProfileNoteBubbleQuery";
 const NOTE_QUERY_JSON_PARSE_ERROR_MESSAGE =
   "Instagram Note GraphQL response was not valid JSON. Instagram may have returned an HTML login, checkpoint, or rate-limit page.";
 
@@ -38,8 +33,8 @@ export type CurrentNoteQueryInput = {
 
 export type CurrentNoteQueryBody = {
   fb_api_caller_class: "RelayModern";
-  fb_api_req_friendly_name: typeof NOTE_QUERY_FRIENDLY_NAME;
-  doc_id: typeof NOTE_QUERY_DOC_ID;
+  fb_api_req_friendly_name: typeof CURRENT_NOTE_FRIENDLY_NAME;
+  doc_id: typeof CURRENT_NOTE_DOC_ID;
   variables: string;
   server_timestamps: "true";
   lsd?: string;
@@ -51,14 +46,18 @@ export async function fetchCurrentNote(
   input: FetchCurrentNoteInput,
 ): Promise<CurrentInstagramNote | undefined> {
   const userId = validateCurrentNoteInputs(input);
+  const prepared = prepareGraphQlOperationRequest({
+    operation: { kind: "currentNote", userId, tokens: input.tokens },
+    cookieHeader: input.cookieHeader,
+    tokens: input.tokens,
+    ...(input.userAgent === undefined ? {} : { userAgent: input.userAgent }),
+  });
 
   const body = await requestPrivateWebJson({
-    endpoint: INSTAGRAM_GRAPHQL_ENDPOINT,
-    method: "POST",
-    headers: buildCurrentNoteHeaders(input),
-    body: encodeCurrentNoteQueryBody(
-      buildCurrentNoteQueryBody({ userId, tokens: input.tokens }),
-    ),
+    endpoint: prepared.endpoint,
+    method: prepared.method,
+    headers: prepared.headers,
+    body: prepared.body,
     fetchImpl: input.fetchImpl,
     failureMessage: "Instagram Note GraphQL request",
     jsonParseErrorMessage: NOTE_QUERY_JSON_PARSE_ERROR_MESSAGE,
@@ -127,50 +126,23 @@ function validateCurrentNoteInputs(input: FetchCurrentNoteInput): string {
 export function buildCurrentNoteQueryBody(
   input: CurrentNoteQueryInput,
 ): CurrentNoteQueryBody {
+  const body = buildGraphQlOperationBody({
+    kind: "currentNote",
+    userId: input.userId,
+    ...(input.tokens === undefined ? {} : { tokens: input.tokens }),
+  });
   return {
-    fb_api_caller_class: "RelayModern",
-    fb_api_req_friendly_name: NOTE_QUERY_FRIENDLY_NAME,
-    doc_id: NOTE_QUERY_DOC_ID,
-    variables: JSON.stringify({ user_id: input.userId }),
+    ...body,
+    fb_api_req_friendly_name: CURRENT_NOTE_FRIENDLY_NAME,
+    doc_id: CURRENT_NOTE_DOC_ID,
     server_timestamps: "true",
-    ...(input.tokens?.lsd === undefined ? {} : { lsd: input.tokens.lsd }),
-    ...(input.tokens?.fbDtsg === undefined
-      ? {}
-      : { fb_dtsg: input.tokens.fbDtsg }),
-    ...(input.tokens?.jazoest === undefined
-      ? {}
-      : { jazoest: input.tokens.jazoest }),
   };
 }
 
 export function encodeCurrentNoteQueryBody(
   body: CurrentNoteQueryBody,
 ): URLSearchParams {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(body)) {
-    params.set(key, value);
-  }
-  return params;
-}
-
-function buildCurrentNoteHeaders(
-  input: FetchCurrentNoteInput,
-): Record<string, string> {
-  const headers = buildPrivateWebHeaders({
-    cookieHeader: input.cookieHeader,
-    tokens: input.tokens,
-    userAgent: input.userAgent ?? DEFAULT_USER_AGENT,
-    origin: "https://www.instagram.com",
-    referer: INSTAGRAM_HOME_URL,
-    accept: "*/*",
-    contentType: "application/x-www-form-urlencoded",
-    appId: DEFAULT_IG_APP_ID,
-    browserHeaders: PRIVATE_WEB_BROWSER_HEADERS,
-    requestedWith: true,
-  });
-
-  headers["x-fb-friendly-name"] = NOTE_QUERY_FRIENDLY_NAME;
-  return headers;
+  return encodeGraphQlOperationBody(body);
 }
 
 function readRecord(

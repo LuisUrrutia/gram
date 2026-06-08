@@ -9,8 +9,16 @@ export {
   helpGuidance,
   helpTopicForRootCommand,
   isHelpTopic,
+  isRelationshipRootCommand,
+  resolveRootCommand,
 } from "./commandCatalog.js";
-export type { ExpectedCommandShapeKey, HelpTopic } from "./commandCatalog.js";
+export type {
+  ExpectedCommandShapeKey,
+  HelpTopic,
+  RelationshipRootCommand,
+  RootCommand,
+  RootCommandDefinition,
+} from "./commandCatalog.js";
 
 export type NoteSetOptions = {
   text: string;

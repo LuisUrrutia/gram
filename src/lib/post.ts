@@ -1,23 +1,11 @@
 import {
-  DEFAULT_IG_APP_ID,
   INSTAGRAM_HOME_URL,
-  INSTAGRAM_TIMELINE_GRAPHQL_ENDPOINT,
-  POST_FALLBACK_FRIENDLY_NAME,
   POST_FALLBACK_ROOT_FIELD_NAME,
-  POST_FRIENDLY_NAME,
   POST_ROOT_FIELD_NAMES,
 } from "./constants.js";
-import {
-  buildPostFallbackQueryBody,
-  buildPostQueryBody,
-  encodePostQueryBody,
-} from "./graphql/postQuery.js";
+import { prepareGraphQlOperationRequest } from "./graphql/operations.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
-import {
-  PRIVATE_WEB_BROWSER_HEADERS,
-  buildPrivateWebHeaders,
-  requestPrivateWebJson,
-} from "./privateWebRuntime.js";
+import { requestPrivateWebJson } from "./privateWebRuntime.js";
 import {
   extractSafeMediaLinks,
   formatSafeMediaAuthor,
@@ -35,8 +23,6 @@ import {
   readSafeMediaString as readString,
 } from "./safeMediaPresentation.js";
 
-const POST_USER_AGENT =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
 const POST_SHORTCODE_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 export type PostMediaLink = {
@@ -166,23 +152,16 @@ export function preparePostRequest(input: {
   headers: Record<string, string>;
   body: URLSearchParams;
 } {
-  const fallback = input.fallback === true;
-  const body = fallback
-    ? buildPostFallbackQueryBody({
-        shortcode: input.shortcode,
-        ...(input.docId === undefined ? {} : { docId: input.docId }),
-      })
-    : buildPostQueryBody({
-        shortcode: input.shortcode,
-        ...(input.docId === undefined ? {} : { docId: input.docId }),
-      });
-
-  return {
-    endpoint: INSTAGRAM_TIMELINE_GRAPHQL_ENDPOINT,
-    method: "POST",
-    headers: buildPostHeaders(input, fallback),
-    body: encodePostQueryBody(body),
-  };
+  return prepareGraphQlOperationRequest({
+    operation: {
+      kind: input.fallback === true ? "postFallback" : "postPrimary",
+      shortcode: input.shortcode,
+      ...(input.docId === undefined ? {} : { docId: input.docId }),
+    },
+    cookieHeader: input.cookieHeader,
+    tokens: input.tokens,
+    ...(input.userAgent === undefined ? {} : { userAgent: input.userAgent }),
+  });
 }
 
 export function formatPost(
@@ -250,36 +229,6 @@ function parseInstagramPostUrl(value: string): string | undefined {
     return shortcode;
   }
   throw new Error("Instagram post URL must use /p/, /reel/, /reels/, or /tv/.");
-}
-
-function buildPostHeaders(
-  input: {
-    cookieHeader: string;
-    tokens: InstagramTokens;
-    userAgent?: string;
-  },
-  fallback: boolean,
-): Record<string, string> {
-  return buildPrivateWebHeaders({
-    accept: "*/*",
-    contentType: "application/x-www-form-urlencoded",
-    cookieHeader: input.cookieHeader,
-    origin: "https://www.instagram.com",
-    referer: INSTAGRAM_HOME_URL,
-    userAgent: input.userAgent ?? POST_USER_AGENT,
-    tokens: input.tokens,
-    appId: DEFAULT_IG_APP_ID,
-    requestedWith: true,
-    browserHeaders: {
-      ...PRIVATE_WEB_BROWSER_HEADERS,
-      "x-fb-friendly-name": fallback
-        ? POST_FALLBACK_FRIENDLY_NAME
-        : POST_FRIENDLY_NAME,
-      "x-root-field-name": fallback
-        ? POST_FALLBACK_ROOT_FIELD_NAME
-        : POST_ROOT_FIELD_NAMES[0],
-    },
-  });
 }
 
 function validatePostInputs(input: FetchPostInput): void {

@@ -1,18 +1,10 @@
+import { INSTAGRAM_HOME_URL, TIMELINE_ROOT_FIELD_NAME } from "./constants.js";
 import {
-  DEFAULT_IG_APP_ID,
-  DEFAULT_TIMELINE_DOC_ID,
-  INSTAGRAM_HOME_URL,
-  INSTAGRAM_TIMELINE_GRAPHQL_ENDPOINT,
-  TIMELINE_FRIENDLY_NAME,
-  TIMELINE_ROOT_FIELD_NAME,
-} from "./constants.js";
-import {
-  buildTimelineQueryBody,
-  encodeTimelineQueryBody,
-} from "./graphql/timelineQuery.js";
+  type TimelinePaginationOperationSeed,
+  prepareGraphQlOperationRequest,
+} from "./graphql/operations.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
 import {
-  PRIVATE_WEB_BROWSER_HEADERS,
   buildPrivateWebHeaders,
   requestPrivateWebJson,
   requestPrivateWebText,
@@ -95,11 +87,7 @@ export type FormatTimelineOptions = {
   verbose?: boolean;
 };
 
-type TimelinePaginationQuery = {
-  docId: string;
-  friendlyName: string;
-  variables: Record<string, unknown>;
-};
+type TimelinePaginationQuery = TimelinePaginationOperationSeed;
 
 export type FetchTimelineInput = {
   limit: number;
@@ -227,44 +215,20 @@ export function prepareTimelineRequest(input: {
   headers: Record<string, string>;
   body: URLSearchParams;
 } {
-  const body = buildTimelineRequestBody(input);
-
-  return {
-    endpoint: INSTAGRAM_TIMELINE_GRAPHQL_ENDPOINT,
-    method: "POST",
-    headers: buildTimelineHeaders(input),
-    body: encodeTimelineQueryBody(body),
-  };
-}
-
-function buildTimelineRequestBody(input: {
-  first?: number;
-  after?: string;
-  docId?: string;
-  paginationQuery?: TimelinePaginationQuery;
-}) {
-  const first = input.first ?? TIMELINE_PAGE_SIZE;
-  if (input.paginationQuery === undefined) {
-    return buildTimelineQueryBody({
-      first,
+  return prepareGraphQlOperationRequest({
+    operation: {
+      kind: "timelinePage",
+      first: input.first ?? TIMELINE_PAGE_SIZE,
       ...(input.after === undefined ? {} : { after: input.after }),
-      docId: input.docId ?? DEFAULT_TIMELINE_DOC_ID,
-    });
-  }
-
-  return {
-    fb_api_caller_class: "RelayModern" as const,
-    fb_api_req_friendly_name: input.paginationQuery.friendlyName,
-    doc_id: input.docId ?? input.paginationQuery.docId,
-    variables: JSON.stringify({
-      ...input.paginationQuery.variables,
-      before: null,
-      first,
-      last: null,
-      variant: "home",
-      ...(input.after === undefined ? {} : { after: input.after }),
-    }),
-  };
+      ...(input.docId === undefined ? {} : { docId: input.docId }),
+      ...(input.paginationQuery === undefined
+        ? {}
+        : { paginationQuery: input.paginationQuery }),
+    },
+    cookieHeader: input.cookieHeader,
+    tokens: input.tokens,
+    ...(input.userAgent === undefined ? {} : { userAgent: input.userAgent }),
+  });
 }
 
 async function fetchTimelinePage(
@@ -335,29 +299,6 @@ export function parseTimelineHomePageHtml(html: string): TimelinePage {
       ? {}
       : { paginationQuery: homePageData.paginationQuery }),
   };
-}
-
-function buildTimelineHeaders(input: {
-  cookieHeader: string;
-  tokens: InstagramTokens;
-  userAgent?: string;
-}): Record<string, string> {
-  return buildPrivateWebHeaders({
-    accept: "*/*",
-    contentType: "application/x-www-form-urlencoded",
-    cookieHeader: input.cookieHeader,
-    origin: "https://www.instagram.com",
-    referer: INSTAGRAM_HOME_URL,
-    userAgent: input.userAgent ?? TIMELINE_USER_AGENT,
-    tokens: input.tokens,
-    appId: DEFAULT_IG_APP_ID,
-    requestedWith: true,
-    browserHeaders: {
-      ...PRIVATE_WEB_BROWSER_HEADERS,
-      "x-fb-friendly-name": TIMELINE_FRIENDLY_NAME,
-      "x-root-field-name": TIMELINE_ROOT_FIELD_NAME,
-    },
-  });
 }
 
 function buildTimelineHomeHeaders(input: {

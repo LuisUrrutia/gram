@@ -1,7 +1,7 @@
 import {
-  DEFAULT_TIMELINE_DOC_ID,
-  TIMELINE_FRIENDLY_NAME,
-} from "../constants.js";
+  buildGraphQlOperationBody,
+  encodeGraphQlOperationBody,
+} from "./operations.js";
 
 export type TimelineQueryInput = {
   first: number;
@@ -17,32 +17,27 @@ export type TimelineQueryBody = {
 };
 
 export function buildTimelineQueryVariables(input: TimelineQueryInput): string {
-  return JSON.stringify({
-    before: null,
+  return buildGraphQlOperationBody({
+    kind: "timelinePage",
     first: input.first,
-    last: null,
-    variant: "home",
     ...(input.after === undefined ? {} : { after: input.after }),
-  });
+    ...(input.docId === undefined ? {} : { docId: input.docId }),
+  }).variables;
 }
 
 export function buildTimelineQueryBody(
   input: TimelineQueryInput,
 ): TimelineQueryBody {
-  return {
-    fb_api_caller_class: "RelayModern",
-    fb_api_req_friendly_name: TIMELINE_FRIENDLY_NAME,
-    doc_id: input.docId ?? DEFAULT_TIMELINE_DOC_ID,
-    variables: buildTimelineQueryVariables(input),
-  };
+  return buildGraphQlOperationBody({
+    kind: "timelinePage",
+    first: input.first,
+    ...(input.after === undefined ? {} : { after: input.after }),
+    ...(input.docId === undefined ? {} : { docId: input.docId }),
+  });
 }
 
 export function encodeTimelineQueryBody(
   body: TimelineQueryBody,
 ): URLSearchParams {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(body)) {
-    params.set(key, value);
-  }
-  return params;
+  return encodeGraphQlOperationBody(body);
 }

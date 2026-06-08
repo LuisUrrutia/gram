@@ -1,11 +1,78 @@
 import { parseArgs } from "node:util";
 import type { SupportedBrowser } from "../lib/cookies/types.js";
 import {
+  type HelpTopic,
+  type RelationshipRootCommand,
+  type RootCommandDefinition,
   expectedCommandShape,
   helpTopicForRootCommand,
   isHelpTopic,
+  isRelationshipRootCommand,
+  resolveRootCommand,
 } from "./commandCatalog.js";
 import type { ParsedCommand } from "./commandGrammar.js";
+
+type CatalogRootCommandDefinition = Extract<
+  RootCommandDefinition,
+  { command: HelpTopic }
+>;
+
+type RootCommandParser = (
+  definition: CatalogRootCommandDefinition,
+  action: string | undefined,
+  rest: string[],
+) => ParsedCommand;
+
+const ROOT_COMMAND_PARSERS = {
+  note: (definition, action, rest) =>
+    parseNoteCommand(definition.helpTopic, action, rest),
+  whoami: (definition, action, rest) =>
+    parseWhoamiCommand(
+      definition.helpTopic,
+      [action, ...rest].filter(isDefined),
+    ),
+  setup: (definition, action, rest) =>
+    parseSetupCommand(
+      definition.helpTopic,
+      [action, ...rest].filter(isDefined),
+    ),
+  following: (definition, action, rest) =>
+    parseRelationshipCommand(
+      relationshipRootCommand(definition.helpTopic),
+      [action, ...rest].filter(isDefined),
+    ),
+  followers: (definition, action, rest) =>
+    parseRelationshipCommand(
+      relationshipRootCommand(definition.helpTopic),
+      [action, ...rest].filter(isDefined),
+    ),
+  likers: (definition, action, rest) =>
+    parseLikersCommand(
+      definition.helpTopic,
+      [action, ...rest].filter(isDefined),
+    ),
+  timeline: (definition, action, rest) =>
+    parseTimelineCommand(
+      definition.helpTopic,
+      [action, ...rest].filter(isDefined),
+    ),
+  post: (definition, action, rest) =>
+    parsePostCommand(definition.helpTopic, [action, ...rest].filter(isDefined)),
+  comments: (definition, action, rest) =>
+    parseCommentsCommand(
+      definition.helpTopic,
+      [action, ...rest].filter(isDefined),
+    ),
+  replies: (definition, action, rest) =>
+    parseRepliesCommand(
+      definition.helpTopic,
+      [action, ...rest].filter(isDefined),
+    ),
+  profile: (definition, action, rest) =>
+    parseProfileCommand(definition.helpTopic, action, rest),
+  blocked: (definition, action, rest) =>
+    parseBlockedCommand(definition.helpTopic, action, rest),
+} satisfies Record<HelpTopic, RootCommandParser>;
 
 const SUPPORTED_BROWSERS = new Set<SupportedBrowser>([
   "chrome",
@@ -21,55 +88,14 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
   }
 
   const [resource, action, ...rest] = argv;
-  if (resource === "help") {
+  const rootCommand = resolveRootCommand(resource);
+
+  if (rootCommand?.command === "help") {
     return parseHelpCommand(action, rest);
   }
 
-  if (resource === "whoami") {
-    return parseWhoamiCommand([action, ...rest].filter(isDefined));
-  }
-
-  if (resource === "setup") {
-    return parseSetupCommand([action, ...rest].filter(isDefined));
-  }
-
-  if (resource === "following" || resource === "followers") {
-    return parseRelationshipCommand(
-      resource,
-      [action, ...rest].filter(isDefined),
-    );
-  }
-
-  if (resource === "likers") {
-    return parseLikersCommand([action, ...rest].filter(isDefined));
-  }
-
-  if (resource === "timeline") {
-    return parseTimelineCommand([action, ...rest].filter(isDefined));
-  }
-
-  if (resource === "post") {
-    return parsePostCommand([action, ...rest].filter(isDefined));
-  }
-
-  if (resource === "comments") {
-    return parseCommentsCommand([action, ...rest].filter(isDefined));
-  }
-
-  if (resource === "replies") {
-    return parseRepliesCommand([action, ...rest].filter(isDefined));
-  }
-
-  if (resource === "profile") {
-    return parseProfileCommand(action, rest);
-  }
-
-  if (resource === "blocked") {
-    return parseBlockedCommand(action, rest);
-  }
-
-  if (resource === "note") {
-    return parseNoteCommand(action, rest);
+  if (rootCommand !== undefined) {
+    return ROOT_COMMAND_PARSERS[rootCommand.command](rootCommand, action, rest);
   }
 
   if (argv.includes("--help") || argv.includes("-h")) {
@@ -81,12 +107,13 @@ export function parseCliArgs(argv: string[]): ParsedCommand {
 }
 
 function parseNoteCommand(
+  helpTopic: HelpTopic,
   action: string | undefined,
   rest: string[],
 ): ParsedCommand {
   const args = [action, ...rest].filter(isDefined);
   if (args.includes("--help") || args.includes("-h")) {
-    return { kind: "help", topic: "note" };
+    return commandHelp(helpTopic);
   }
 
   if (action === "set") {
@@ -153,12 +180,13 @@ function parseNoteSetCommand(args: string[]): ParsedCommand {
 }
 
 function parseProfileCommand(
+  helpTopic: HelpTopic,
   action: string | undefined,
   rest: string[],
 ): ParsedCommand {
   const args = [action, ...rest].filter(isDefined);
   if (args.includes("--help") || args.includes("-h")) {
-    return { kind: "help", topic: "profile" };
+    return commandHelp(helpTopic);
   }
   if (action !== "bio" || rest[0] !== "set") {
     throw new Error(expectedCommandShape("profileBioSet"));
@@ -193,12 +221,13 @@ function parseProfileCommand(
 }
 
 function parseBlockedCommand(
+  helpTopic: HelpTopic,
   action: string | undefined,
   rest: string[],
 ): ParsedCommand {
   const args = [action, ...rest].filter(isDefined);
   if (args.includes("--help") || args.includes("-h")) {
-    return { kind: "help", topic: "blocked" };
+    return commandHelp(helpTopic);
   }
   if (action === "list") {
     const { values, positionals } = parseArgs({
@@ -264,9 +293,23 @@ function parseHelpCommand(
   throw new Error(`Unknown help topic: ${topic}.`);
 }
 
-function parseLikersCommand(args: string[]): ParsedCommand {
+function commandHelp(topic: HelpTopic): ParsedCommand {
+  return { kind: "help", topic };
+}
+
+function relationshipRootCommand(topic: HelpTopic): RelationshipRootCommand {
+  if (isRelationshipRootCommand(topic)) {
+    return topic;
+  }
+  throw new Error(`Expected relationship command topic, received ${topic}.`);
+}
+
+function parseLikersCommand(
+  helpTopic: HelpTopic,
+  args: string[],
+): ParsedCommand {
   if (args.includes("--help") || args.includes("-h")) {
-    return { kind: "help", topic: "likers" };
+    return commandHelp(helpTopic);
   }
   if (args.some((arg) => arg === "--media" || arg.startsWith("--media="))) {
     throw new Error(
@@ -311,11 +354,11 @@ function parseLikersCommand(args: string[]): ParsedCommand {
 }
 
 function parseRelationshipCommand(
-  kind: "following" | "followers",
+  kind: RelationshipRootCommand,
   args: string[],
 ): ParsedCommand {
   if (args.includes("--help") || args.includes("-h")) {
-    return { kind: "help", topic: kind };
+    return commandHelp(kind);
   }
 
   prevalidateRelationshipLimit(args);
@@ -346,9 +389,12 @@ function parseRelationshipCommand(
   };
 }
 
-function parseTimelineCommand(args: string[]): ParsedCommand {
+function parseTimelineCommand(
+  helpTopic: HelpTopic,
+  args: string[],
+): ParsedCommand {
   if (args.includes("--help") || args.includes("-h")) {
-    return { kind: "help", topic: "timeline" };
+    return commandHelp(helpTopic);
   }
 
   prevalidateRelationshipLimit(args);
@@ -386,9 +432,9 @@ function parseTimelineCommand(args: string[]): ParsedCommand {
   };
 }
 
-function parsePostCommand(args: string[]): ParsedCommand {
+function parsePostCommand(helpTopic: HelpTopic, args: string[]): ParsedCommand {
   if (args.includes("--help") || args.includes("-h")) {
-    return { kind: "help", topic: "post" };
+    return commandHelp(helpTopic);
   }
 
   const { values, positionals } = parseArgs({
@@ -424,9 +470,12 @@ function parsePostCommand(args: string[]): ParsedCommand {
   };
 }
 
-function parseCommentsCommand(args: string[]): ParsedCommand {
+function parseCommentsCommand(
+  helpTopic: HelpTopic,
+  args: string[],
+): ParsedCommand {
   if (args.includes("--help") || args.includes("-h")) {
-    return { kind: "help", topic: "comments" };
+    return commandHelp(helpTopic);
   }
 
   prevalidateRelationshipLimit(args);
@@ -473,9 +522,12 @@ function parseCommentsCommand(args: string[]): ParsedCommand {
   };
 }
 
-function parseRepliesCommand(args: string[]): ParsedCommand {
+function parseRepliesCommand(
+  helpTopic: HelpTopic,
+  args: string[],
+): ParsedCommand {
   if (args.includes("--help") || args.includes("-h")) {
-    return { kind: "help", topic: "replies" };
+    return commandHelp(helpTopic);
   }
 
   prevalidateRelationshipLimit(args);
@@ -525,9 +577,12 @@ function parseRepliesCommand(args: string[]): ParsedCommand {
   };
 }
 
-function parseWhoamiCommand(args: string[]): ParsedCommand {
+function parseWhoamiCommand(
+  helpTopic: HelpTopic,
+  args: string[],
+): ParsedCommand {
   if (args.includes("--help") || args.includes("-h")) {
-    return { kind: "help", topic: "whoami" };
+    return commandHelp(helpTopic);
   }
 
   const { values, positionals } = parseArgs({
@@ -546,9 +601,12 @@ function parseWhoamiCommand(args: string[]): ParsedCommand {
   };
 }
 
-function parseSetupCommand(args: string[]): ParsedCommand {
+function parseSetupCommand(
+  helpTopic: HelpTopic,
+  args: string[],
+): ParsedCommand {
   if (args.includes("--help") || args.includes("-h")) {
-    return { kind: "help", topic: "setup" };
+    return commandHelp(helpTopic);
   }
 
   const { values, positionals } = parseArgs({

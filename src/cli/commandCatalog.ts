@@ -209,12 +209,24 @@ const COMMAND_CATALOG = [
 ] as const satisfies readonly CommandCatalogEntry[];
 
 const HELP_COMMAND_FACT = {
+  command: "help",
   rootUsageRow: "gram help [command]",
   rootCommandRow: "help [command]     Show root or command-specific help",
   shape: { key: "help", text: "gram help [command]." },
 } as const;
 
 export type HelpTopic = (typeof COMMAND_CATALOG)[number]["helpTopic"];
+
+export type RootCommand = HelpTopic | typeof HELP_COMMAND_FACT.command;
+
+export type RelationshipRootCommand = Extract<
+  HelpTopic,
+  "following" | "followers"
+>;
+
+export type RootCommandDefinition =
+  | { command: typeof HELP_COMMAND_FACT.command; helpTopic: undefined }
+  | { command: HelpTopic; helpTopic: HelpTopic };
 
 export type ExpectedCommandShapeKey =
   | "root"
@@ -250,6 +262,25 @@ const EXPECTED_COMMAND_SHAPES = [
 
 export function isHelpTopic(topic: string): topic is HelpTopic {
   return SUPPORTED_HELP_TOPICS.includes(topic as HelpTopic);
+}
+
+export function isRelationshipRootCommand(
+  command: RootCommand,
+): command is RelationshipRootCommand {
+  return command === "following" || command === "followers";
+}
+
+export function resolveRootCommand(
+  command: string | undefined,
+): RootCommandDefinition | undefined {
+  if (command === HELP_COMMAND_FACT.command) {
+    return { command, helpTopic: undefined };
+  }
+
+  const helpTopic = helpTopicForRootCommand(command);
+  return helpTopic === undefined
+    ? undefined
+    : { command: helpTopic, helpTopic };
 }
 
 export function helpTopicForRootCommand(

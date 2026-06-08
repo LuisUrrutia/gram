@@ -1,4 +1,9 @@
-import { DEFAULT_DOC_ID, FRIENDLY_NAME } from "../constants.js";
+import { FRIENDLY_NAME } from "../constants.js";
+import {
+  buildGraphQlOperationBody,
+  buildNoteMutationVariables as buildOperationNoteMutationVariables,
+  encodeGraphQlOperationBody,
+} from "./operations.js";
 
 export type NoteMutationInput = {
   text: string;
@@ -23,42 +28,29 @@ export function buildNoteMutationVariables(
   text: string,
   actorId: string,
 ): string {
-  return JSON.stringify({
-    input: {
-      actor_id: actorId,
-      client_mutation_id: "1",
-      additional_params: {
-        note_create_params: {
-          note_style: 0,
-          text,
-        },
-      },
-      audience: 0,
-      inbox_tray_item_type: "note",
-    },
-  });
+  return buildOperationNoteMutationVariables(text, actorId);
 }
 
 export function buildNoteMutationBody(
   input: NoteMutationInput,
 ): NoteMutationBody {
+  const body = buildGraphQlOperationBody({
+    kind: "noteMutation",
+    text: input.text,
+    actorId: input.actorId,
+    ...(input.docId === undefined ? {} : { docId: input.docId }),
+    tokens: {
+      ...(input.lsd === undefined ? {} : { lsd: input.lsd }),
+      ...(input.fbDtsg === undefined ? {} : { fbDtsg: input.fbDtsg }),
+      ...(input.jazoest === undefined ? {} : { jazoest: input.jazoest }),
+    },
+  });
   return {
-    fb_api_caller_class: "RelayModern",
+    ...body,
     fb_api_req_friendly_name: FRIENDLY_NAME,
-    doc_id: input.docId ?? DEFAULT_DOC_ID,
-    variables: buildNoteMutationVariables(input.text, input.actorId),
-    ...(input.lsd === undefined ? {} : { lsd: input.lsd }),
-    ...(input.fbDtsg === undefined ? {} : { fb_dtsg: input.fbDtsg }),
-    ...(input.jazoest === undefined ? {} : { jazoest: input.jazoest }),
   };
 }
 
 export function encodeMutationBody(body: NoteMutationBody): URLSearchParams {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(body)) {
-    if (value !== undefined) {
-      params.set(key, value);
-    }
-  }
-  return params;
+  return encodeGraphQlOperationBody(body);
 }
