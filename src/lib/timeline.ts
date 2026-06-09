@@ -1,7 +1,7 @@
 import { INSTAGRAM_HOME_URL, TIMELINE_ROOT_FIELD_NAME } from "./constants.js";
 import {
-  type TimelinePaginationOperationSeed,
   prepareGraphQlOperationRequest,
+  type TimelinePaginationOperationSeed,
 } from "./graphql/operations.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
 import {

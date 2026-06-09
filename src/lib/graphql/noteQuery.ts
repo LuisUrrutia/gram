@@ -1,8 +1,8 @@
 import { requestPrivateWebJson } from "../privateWebRuntime.js";
 import {
+  buildGraphQlOperationBody,
   CURRENT_NOTE_DOC_ID,
   CURRENT_NOTE_FRIENDLY_NAME,
-  buildGraphQlOperationBody,
   encodeGraphQlOperationBody,
   prepareGraphQlOperationRequest,
 } from "./operations.js";

@@ -1,23 +1,23 @@
 import type { SupportedBrowser } from "../lib/cookies/types.js";
 import type { HelpTopic } from "./commandCatalog.js";
 
-export {
-  ROOT_COMMAND_ROWS,
-  ROOT_USAGE_ROWS,
-  SUPPORTED_HELP_TOPICS,
-  expectedCommandShape,
-  helpGuidance,
-  helpTopicForRootCommand,
-  isHelpTopic,
-  isRelationshipRootCommand,
-  resolveRootCommand,
-} from "./commandCatalog.js";
 export type {
   ExpectedCommandShapeKey,
   HelpTopic,
   RelationshipRootCommand,
   RootCommand,
   RootCommandDefinition,
+} from "./commandCatalog.js";
+export {
+  expectedCommandShape,
+  helpGuidance,
+  helpTopicForRootCommand,
+  isHelpTopic,
+  isRelationshipRootCommand,
+  ROOT_COMMAND_ROWS,
+  ROOT_USAGE_ROWS,
+  resolveRootCommand,
+  SUPPORTED_HELP_TOPICS,
 } from "./commandCatalog.js";
 
 export type NoteSetOptions = {

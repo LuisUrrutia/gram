@@ -5,8 +5,8 @@ import {
 } from "./constants.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
 import {
-  PRIVATE_WEB_BROWSER_HEADERS,
   buildPrivateWebHeaders,
+  PRIVATE_WEB_BROWSER_HEADERS,
   requestPrivateWebJson,
   selectPrivateWebFetch,
 } from "./privateWebRuntime.js";

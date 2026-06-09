@@ -16,8 +16,8 @@ import {
   TIMELINE_ROOT_FIELD_NAME,
 } from "../constants.js";
 import {
-  PRIVATE_WEB_BROWSER_HEADERS,
   buildPrivateWebHeaders,
+  PRIVATE_WEB_BROWSER_HEADERS,
 } from "../privateWebRuntime.js";
 import type { InstagramTokens } from "./tokens.js";
 

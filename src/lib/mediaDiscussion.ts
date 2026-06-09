@@ -1,8 +1,8 @@
 import { DEFAULT_IG_APP_ID, INSTAGRAM_HOME_URL } from "./constants.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
 import {
-  PRIVATE_WEB_BROWSER_HEADERS,
   buildPrivateWebHeaders,
+  PRIVATE_WEB_BROWSER_HEADERS,
 } from "./privateWebRuntime.js";
 
 const MEDIA_DISCUSSION_USER_AGENT =

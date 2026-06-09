@@ -1,7 +1,6 @@
 import { INSTAGRAM_MEDIA_ENDPOINT_BASE } from "./constants.js";
 import type { InstagramTokens } from "./graphql/tokens.js";
 import {
-  type MediaDiscussionAuthor,
   buildMediaDiscussionHeaders,
   fetchMediaDiscussionPages,
   formatMediaDiscussionAuthor,
@@ -9,6 +8,7 @@ import {
   formatShellArg,
   formatWrappedField,
   isRecord,
+  type MediaDiscussionAuthor,
   normalizeText,
   parseMediaDiscussionAuthor,
   readBoolean,

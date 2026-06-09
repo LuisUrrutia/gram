@@ -1,6 +1,5 @@
 import {
   type BlockedListRuntime,
-  type ParsedBlockedAccount,
   buildBlockedListActionUrl,
   buildBlockedListBody,
   buildBlockedListHeaders,
@@ -9,6 +8,7 @@ import {
   buildBlockedListUrl,
   containsBloksAction,
   extractBlockedListRuntime,
+  type ParsedBlockedAccount,
   parseBlockedAccountsResponse,
   parseBlockedBloksActionResponse,
 } from "./blockedBloksProtocol.js";

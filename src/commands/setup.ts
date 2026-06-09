@@ -1,14 +1,14 @@
 import type { SetupOptions } from "../cli/commandGrammar.js";
 import { type CliContext, formatCookieSourceLabel } from "../cli/shared.js";
+import type { UserConfig } from "../lib/config/userConfig.js";
 import {
   resolveUserConfigPath,
   writeUserConfig,
 } from "../lib/config/userConfig.js";
-import type { UserConfig } from "../lib/config/userConfig.js";
 import { detectCookieSources } from "../lib/cookies/detect.js";
 import type { ResolvedCookies } from "../lib/cookies/types.js";
 import { extractCookieTokens } from "../lib/graphql/tokens.js";
-import { type WhoamiResult, fetchWhoami } from "../lib/whoami.js";
+import { fetchWhoami, type WhoamiResult } from "../lib/whoami.js";
 
 type SetupSource = Exclude<ResolvedCookies["source"], { kind: "manual" }>;
 

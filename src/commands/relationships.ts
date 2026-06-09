@@ -2,18 +2,18 @@ import type { RelationshipListOptions } from "../cli/commandGrammar.js";
 import { type CliContext, resolveCliCookies } from "../cli/shared.js";
 import { extractCookieTokens } from "../lib/graphql/tokens.js";
 import {
-  type ResolvedRelationshipTarget,
+  fetchRelationships,
+  formatRelationships,
+  type RelationshipKind,
+} from "../lib/relationships.js";
+import {
   attachKnownRelationshipTotal,
   buildInaccessibleRelationshipResult,
   hasPrivateProfileSignal,
+  type ResolvedRelationshipTarget,
   resolveRelationshipListTarget,
   shouldUsePrivateProfileFallback,
 } from "../lib/relationshipTargets.js";
-import {
-  type RelationshipKind,
-  fetchRelationships,
-  formatRelationships,
-} from "../lib/relationships.js";
 
 export async function runRelationships(
   kind: RelationshipKind,
