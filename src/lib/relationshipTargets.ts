@@ -1,8 +1,8 @@
 import type { InstagramTokens } from "./graphql/tokens.js";
 import {
+  fetchUserIdByUsername,
   type InstagramAccessLimitedProfile,
   type InstagramProfileSummary,
-  fetchUserIdByUsername,
 } from "./instagramUsers.js";
 import type {
   RelationshipInaccessible,

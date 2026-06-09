@@ -12,8 +12,8 @@ import {
   INSTAGRAM_WBLOKS_FETCH_ENDPOINT,
 } from "./constants.js";
 import {
-  type InstagramTokens,
   extractWebTokensFromHtml,
+  type InstagramTokens,
 } from "./graphql/tokens.js";
 import { buildPrivateWebHeaders } from "./privateWebRuntime.js";
 

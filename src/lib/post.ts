@@ -1,5 +1,4 @@
 import {
-  INSTAGRAM_HOME_URL,
   POST_FALLBACK_ROOT_FIELD_NAME,
   POST_ROOT_FIELD_NAMES,
 } from "./constants.js";

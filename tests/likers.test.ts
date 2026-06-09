@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  type PostLikersResult,
   fetchAllPostLikers,
   fetchPostLikers,
   formatPostLikers,
+  type PostLikersResult,
   resolveInstagramPostMediaId,
   resolveInstagramPostReference,
 } from "../src/lib/likers.js";
@@ -206,48 +206,51 @@ describe("post likers extraction", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it.each(["", "abc123", "ABC_def-123", "12/34", "123.45"])(
-    "rejects invalid internal media PKs before fetching: %s",
-    async (mediaId) => {
-      const fetchImpl = vi.fn<typeof fetch>();
+  it.each([
+    "",
+    "abc123",
+    "ABC_def-123",
+    "12/34",
+    "123.45",
+  ])("rejects invalid internal media PKs before fetching: %s", async (mediaId) => {
+    const fetchImpl = vi.fn<typeof fetch>();
 
-      await expect(
-        fetchPostLikers({
-          mediaId,
-          shortcode: "DYj22UUMMYZ",
-          limit: 20,
-          cookieHeader: "sessionid=fake-session",
-          tokens: { sessionid: "fake-session" },
-          fetchImpl,
-        }),
-      ).rejects.toThrow(/media pk/i);
-      expect(fetchImpl).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(["123", "3901202929409902105"])(
-    "accepts numeric internal media PKs: %s",
-    async (mediaId) => {
-      const fetchImpl = vi.fn<typeof fetch>(async () =>
-        responseJson({
-          data: {
-            xdt_api__v1__likes__media_id__likers: { users: [] },
-          },
-        }),
-      );
-
-      await fetchPostLikers({
+    await expect(
+      fetchPostLikers({
         mediaId,
         shortcode: "DYj22UUMMYZ",
-        limit: 1,
+        limit: 20,
         cookieHeader: "sessionid=fake-session",
         tokens: { sessionid: "fake-session" },
         fetchImpl,
-      });
+      }),
+    ).rejects.toThrow(/media pk/i);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
 
-      expect(fetchImpl).toHaveBeenCalledOnce();
-    },
-  );
+  it.each([
+    "123",
+    "3901202929409902105",
+  ])("accepts numeric internal media PKs: %s", async (mediaId) => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      responseJson({
+        data: {
+          xdt_api__v1__likes__media_id__likers: { users: [] },
+        },
+      }),
+    );
+
+    await fetchPostLikers({
+      mediaId,
+      shortcode: "DYj22UUMMYZ",
+      limit: 1,
+      cookieHeader: "sessionid=fake-session",
+      tokens: { sessionid: "fake-session" },
+      fetchImpl,
+    });
+
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
 
   it("reports malformed GraphQL response shape without leaking raw payload details", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () =>

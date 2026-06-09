@@ -1,7 +1,6 @@
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   parseUserConfig,
@@ -76,7 +75,6 @@ describe("user config", () => {
   it("reads missing configs as undefined and round-trips valid configs", async () => {
     const tempDir = await mkdtemp(join(tmpdir(), "gram-user-config-"));
     const env = { XDG_CONFIG_HOME: tempDir };
-    const configPath = resolveUserConfigPath(env, "/home/alice");
 
     await expect(
       readUserConfig({ env, homeDir: "/home/alice" }),

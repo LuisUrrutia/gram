@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  helpGuidance,
   ROOT_COMMAND_ROWS,
   ROOT_USAGE_ROWS,
   SUPPORTED_HELP_TOPICS,
-  helpGuidance,
 } from "../src/cli/commandGrammar.js";
 import { helpText } from "../src/cli/help.js";
 import { parseCliArgs } from "../src/cli/options.js";

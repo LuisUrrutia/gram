@@ -1,8 +1,8 @@
 import type { NoteGetOptions, NoteSetOptions } from "../cli/commandGrammar.js";
 import { type CliContext, resolveCliCookies } from "../cli/shared.js";
 import { DEFAULT_USER_AGENT } from "../lib/constants.js";
-import { executeNoteMutation } from "../lib/graphql/client.js";
 import type { ActorSource } from "../lib/graphql/client.js";
+import { executeNoteMutation } from "../lib/graphql/client.js";
 import {
   fetchCurrentNote,
   formatCurrentNote,

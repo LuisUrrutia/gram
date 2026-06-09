@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import type { CookieSourceCandidate } from "../src/lib/cookies/detect.js";
 import {
   detectCookieSources,
   supportedCookieSourceOrder,
 } from "../src/lib/cookies/detect.js";
-import type { CookieSourceCandidate } from "../src/lib/cookies/detect.js";
 import type { ResolvedCookies } from "../src/lib/cookies/types.js";
 
 describe("cookie source detection", () => {

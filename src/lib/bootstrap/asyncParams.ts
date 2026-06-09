@@ -435,9 +435,9 @@ function isModuleDefinitionSource(
 
 function hasBootloaderPayloadShape(value: Record<string, unknown>): boolean {
   return (
-    Object.prototype.hasOwnProperty.call(value, "rsrcMap") ||
-    Object.prototype.hasOwnProperty.call(value, "resources") ||
-    Object.prototype.hasOwnProperty.call(value, "indexUpgrades")
+    Object.hasOwn(value, "rsrcMap") ||
+    Object.hasOwn(value, "resources") ||
+    Object.hasOwn(value, "indexUpgrades")
   );
 }
 

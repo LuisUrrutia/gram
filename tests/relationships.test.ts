@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { fetchUserIdByUsername } from "../src/lib/instagramUsers.js";
 import {
-  type RelationshipResult,
   fetchRelationships,
   formatRelationships,
+  type RelationshipResult,
 } from "../src/lib/relationships.js";
 
 describe("relationship lookup", () => {

@@ -1,13 +1,13 @@
 import { parseArgs } from "node:util";
 import type { SupportedBrowser } from "../lib/cookies/types.js";
 import {
-  type HelpTopic,
-  type RelationshipRootCommand,
-  type RootCommandDefinition,
   expectedCommandShape,
+  type HelpTopic,
   helpTopicForRootCommand,
   isHelpTopic,
   isRelationshipRootCommand,
+  type RelationshipRootCommand,
+  type RootCommandDefinition,
   resolveRootCommand,
 } from "./commandCatalog.js";
 import type { ParsedCommand } from "./commandGrammar.js";

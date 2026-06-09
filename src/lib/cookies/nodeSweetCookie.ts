@@ -1,5 +1,5 @@
-import { getCookies, toCookieHeader } from "@steipete/sweet-cookie";
 import type { Cookie, GetCookiesOptions } from "@steipete/sweet-cookie";
+import { getCookies, toCookieHeader } from "@steipete/sweet-cookie";
 import { parseCookieHeaderNames } from "./manual.js";
 import type { ResolvedCookies, SupportedBrowser } from "./types.js";
 

@@ -22,6 +22,7 @@ vi.mock("../src/lib/config/userConfig.js", async () => {
 
 describe("setup command", () => {
   afterEach(() => {
+    vi.clearAllMocks();
     vi.restoreAllMocks();
   });
 
