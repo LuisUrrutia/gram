@@ -18,13 +18,17 @@ The package is `@luisurrutia/gram` and requires Node `>=22`. When installed or b
 - Updates the profile bio, blocks users, and unblocks users only after `--yes` confirmation.
 - Loads cookies from Chrome, Arc, Brave, Safari, Firefox, a manual Cookie header, an environment variable, or saved config.
 
-## Install and build
+## Run and build
 
-Install Gram globally from npm:
+Run Gram without a global install:
 
 ```sh
-npm install -g @luisurrutia/gram
+npx @luisurrutia/gram --help
+# or
+bunx @luisurrutia/gram --help
 ```
+
+The package exposes a single `gram` bin, so package runners invoke the CLI directly.
 
 Or install and run it from a checkout.
 
