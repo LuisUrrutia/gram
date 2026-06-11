@@ -2,7 +2,7 @@
 
 Gram is a TypeScript ESM CLI for working with the Instagram account you are already logged into. It can show account details, list relationships, list post likers, read the home timeline, inspect one post or reel, read media comments and replies, manage blocked accounts, read or set a Note, and update the profile bio.
 
-The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>=22`. When built, linked, or installed from this repo, it exposes the `gram` bin from `dist/index.js`.
+The package is `@luisurrutia/gram` and requires Node `>=22`. When installed or built from this repo, it exposes the `gram` bin from `dist/index.js`.
 
 ## What it does
 
@@ -18,13 +18,23 @@ The package is `@luisurrutia/gram`, marked `private: true`, and requires Node `>
 - Updates the profile bio, blocks users, and unblocks users only after `--yes` confirmation.
 - Loads cookies from Chrome, Arc, Brave, Safari, Firefox, a manual Cookie header, an environment variable, or saved config.
 
-## Install and build
+## Run and build
 
-This repo is private. Install and run it from a checkout.
+Run Gram without a global install:
 
 ```sh
-npm install --package-lock=false
-npm run build
+npx @luisurrutia/gram --help
+# or
+bunx @luisurrutia/gram --help
+```
+
+The package exposes a single `gram` bin, so package runners invoke the CLI directly.
+
+Or install and run it from a checkout.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
 ```
 
 After a build, run the compiled CLI directly:
@@ -34,14 +44,27 @@ node dist/index.js help
 node dist/index.js whoami --browser chrome
 ```
 
-During development, run the source entry with `npm run dev --`:
+During development, run the source entry with `pnpm run dev --`:
 
 ```sh
-npm run dev -- help
-npm run dev -- note set "gm" --browser chrome --dry-run
+pnpm run dev -- help
+pnpm run dev -- note set "gm" --browser chrome --dry-run
 ```
 
 The examples below use `gram` because that is the bin name after the package is built and linked or installed from this repo.
+
+## Publishing
+
+`@luisurrutia/gram` is published from `.github/workflows/publish-npm.yml` with npm Trusted Publishing. Configure the package on npmjs.com with these Trusted Publisher fields:
+
+- Publisher: GitHub Actions
+- Organization/user: `LuisUrrutia`
+- Repository: `gram`
+- Workflow filename: `publish-npm.yml`
+- Environment name: leave empty unless the workflow gains a matching GitHub environment
+- Allowed action: `npm publish`
+
+The workflow publishes with GitHub OIDC, so it does not need an `NPM_TOKEN` secret. Create a GitHub release whose tag matches `package.json` as `vX.Y.Z`; the release workflow validates, packs, and publishes that exact tag.
 
 ## Safety and privacy
 
@@ -377,10 +400,10 @@ Cookie source precedence is:
 Useful local checks:
 
 ```sh
-npm run typecheck
-npm test
-npm run build
-npm run format:check
+pnpm run format:check
+pnpm run typecheck
+pnpm test
+pnpm run build
 node dist/index.js --help
 node dist/index.js help whoami
 node dist/index.js help likers
