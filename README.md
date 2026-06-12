@@ -1,8 +1,10 @@
 # Gram
 
-Gram is a TypeScript ESM CLI for working with the Instagram account you are already logged into. It can show account details, list relationships, list post likers, read the home timeline, inspect one post or reel, read media comments and replies, manage blocked accounts, read or set a Note, and update the profile bio.
+Gram is a Node/TypeScript CLI for using the Instagram account you are already logged into through browser cookies or a manual Cookie header.
 
-The package is `@luisurrutia/gram` and requires Node `>=22`. When installed or built from this repo, it exposes the `gram` bin from `dist/index.js`.
+It works against your existing Instagram web session. You can read account data, relationships, post likers, timeline items, posts, comments, replies, blocked accounts, and Notes. A few commands can change the live account, such as setting a Note, updating the profile bio, blocking a user, or unblocking a user.
+
+The package is `@luisurrutia/gram`. It requires Node `>=22` and exposes one bin, `gram`, from `dist/index.js`.
 
 ## What it does
 
@@ -14,13 +16,14 @@ The package is `@luisurrutia/gram` and requires Node `>=22`. When installed or b
 - Prints safe fields from a media comments page.
 - Prints safe fields from comment replies on a media comment.
 - Lists blocked accounts for the logged-in user.
-- Reads the current Instagram Note and sets an Instagram Note, with `--dry-run` available for set previews.
+- Reads the current Instagram Note.
+- Sets an Instagram Note, with `--dry-run` available for previews.
 - Updates the profile bio, blocks users, and unblocks users only after `--yes` confirmation.
 - Loads cookies from Chrome, Arc, Brave, Safari, Firefox, a manual Cookie header, an environment variable, or saved config.
 
-## Run and build
+## Install and run
 
-Run Gram without a global install:
+Run Gram without installing it globally:
 
 ```sh
 npx @luisurrutia/gram --help
@@ -28,9 +31,7 @@ npx @luisurrutia/gram --help
 bunx @luisurrutia/gram --help
 ```
 
-The package exposes a single `gram` bin, so package runners invoke the CLI directly.
-
-Or install and run it from a checkout.
+Or install and run it from a checkout:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -51,38 +52,9 @@ pnpm run dev -- help
 pnpm run dev -- note set "gm" --browser chrome --dry-run
 ```
 
-The examples below use `gram` because that is the bin name after the package is built and linked or installed from this repo.
+The examples below use `gram` because that is the bin name after the package is built, linked, or installed from this repo.
 
-## Publishing
-
-`@luisurrutia/gram` is published from `.github/workflows/publish-npm.yml` with npm Trusted Publishing. Configure the package on npmjs.com with these Trusted Publisher fields:
-
-- Publisher: GitHub Actions
-- Organization/user: `LuisUrrutia`
-- Repository: `gram`
-- Workflow filename: `publish-npm.yml`
-- Environment name: leave empty unless the workflow gains a matching GitHub environment
-- Allowed action: `npm publish`
-
-The workflow publishes with GitHub OIDC, so it does not need an `NPM_TOKEN` secret. Create a GitHub release whose tag matches `package.json` as `vX.Y.Z`; the release workflow validates, packs, and publishes that exact tag.
-
-## Safety and privacy
-
-- `gram note` is read-only and prints only the current Note text plus created timestamp/date when present.
-- `gram note set` sends a live mutation by default. Use `--dry-run` first unless you already mean to update the Note.
-- `gram profile bio set`, `gram blocked block`, and `gram blocked unblock` require `--yes`.
-- Read-only commands are `whoami`, `following`, `followers`, `likers`, `timeline`, `post`, `comments`, `replies`, `note`, and `blocked list`.
-- `blocked list` is read-only, but it still makes authenticated private-web requests.
-- Gram does not print raw cookies, session IDs, CSRF tokens, LSD tokens, `fb_dtsg`, `jazoest`, email, phone number, profile image URLs, raw response JSON, or raw private-web payloads.
-- `gram comments` reads comment and caption text plus safe identity and pagination fields only; it does not fetch child comments or print private-web payloads.
-- `gram comments --all` follows headload and tail cursors until comments are exhausted and ignores `--limit` as the stop condition.
-- `gram replies` reads safe parent comment and reply fields from the child comments endpoint only; it does not fetch deeper nested replies or print private-web payloads.
-- Output keeps safe identity fields such as username, display name, user ID, and private or verified markers.
-- Treat `--verbose`, `--media-links`, and live cursor output as sensitive enough that you should not share it casually.
-
-Use Gram only with accounts you control, and assume private-web behavior can change without notice.
-
-## Quick Start
+## Quick start
 
 Save a cookie source, then check which account Gram can see:
 
@@ -98,7 +70,7 @@ gram note
 gram note set "gm" --dry-run
 ```
 
-Read relationship, liker, or timeline data:
+Read relationship, liker, timeline, post, comment, or reply data:
 
 ```sh
 gram following -n 20
@@ -117,7 +89,29 @@ See blocked accounts:
 gram blocked list
 ```
 
-## Common Workflows
+## Safety and privacy
+
+Use Gram only with accounts you control. Instagram private-web behavior can change without notice.
+
+Read-only commands are `whoami`, `following`, `followers`, `likers`, `timeline`, `post`, `comments`, `replies`, `note`, and `blocked list`. Read-only does not mean public. These commands still use your logged-in session, and some make authenticated private-web requests.
+
+Mutating commands need extra care:
+
+- `gram note set` sends a live mutation by default. Use `--dry-run` first unless you already mean to update the Note.
+- `gram profile bio set`, `gram blocked block`, and `gram blocked unblock` require `--yes`.
+
+Gram avoids printing secrets and raw private data. It does not print raw cookies, session IDs, CSRF tokens, LSD tokens, `fb_dtsg`, `jazoest`, email, phone number, profile image URLs, raw response JSON, or raw private-web payloads.
+
+Command-specific privacy notes:
+
+- `gram note` prints only the current Note text plus created timestamp/date when present.
+- `gram comments` reads comment and caption text plus safe identity and pagination fields only. It does not fetch child comments or print private-web payloads.
+- `gram comments --all` follows headload and tail cursors until comments are exhausted and ignores `--limit` as the stop condition.
+- `gram replies` reads safe parent comment and reply fields from the child comments endpoint only. It does not fetch deeper nested replies or print private-web payloads.
+- Output keeps safe identity fields such as username, display name, user ID, and private or verified markers.
+- Treat `--verbose`, `--media-links`, and live cursor output as sensitive enough that you should not share it casually.
+
+## Common workflows
 
 Set up a browser cookie source once:
 
@@ -147,14 +141,14 @@ gram timeline -n 20
 gram timeline --after '<cursor-from-previous-output>'
 ```
 
-Inspect one post or reel without printing media CDN URLs by default:
+Inspect one post or reel. Gram hides media CDN URLs by default:
 
 ```sh
 gram post <shortcode-or-url>
 gram post https://www.instagram.com/reel/<shortcode>/ --media-links
 ```
 
-Read comments for a media id, post URL, or shortcode, then continue with the cursor Gram prints when another page is available:
+Read comments for a media ID, post URL, or shortcode, then continue with the cursor Gram prints when another page is available:
 
 ```sh
 gram comments https://www.instagram.com/p/<shortcode>/ -n 20
@@ -186,7 +180,7 @@ gram blocked block <id-or-handle> --yes
 gram blocked unblock <id-or-handle> --yes
 ```
 
-## Command Reference
+## Command reference
 
 ```sh
 gram setup [options]
@@ -207,6 +201,13 @@ gram blocked unblock <id|handle> --yes [options]
 gram help [command]
 ```
 
+Common cookie options used by many commands:
+
+- `--browser <chrome|arc|brave|safari|firefox>`
+- `--profile <name>`
+- `--cookie-header <header>`
+- `--user-agent <ua>`
+
 ### `gram setup`
 
 Detects a usable Instagram cookie source, validates it with a non-mutating `whoami` request, and saves cookie-source metadata. It does not save raw cookies or web tokens.
@@ -218,14 +219,9 @@ Useful options:
 
 ### `gram whoami`
 
-Shows the logged-in Instagram account using non-mutating requests. It requires cookies containing at least `sessionid`.
+Shows the logged-in Instagram account with non-mutating requests. It requires cookies containing at least `sessionid`.
 
-Useful options:
-
-- `--browser <chrome|arc|brave|safari|firefox>`
-- `--profile <name>`
-- `--cookie-header <header>`
-- `--user-agent <ua>`
+Useful options: common cookie options.
 
 ### `gram following` and `gram followers`
 
@@ -235,20 +231,22 @@ Useful options:
 
 - `--user <id|handle>`
 - `-n, --limit <count>` from 1 to 100, default 20
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+- Common cookie options
 
 ### `gram likers`
 
-Lists accounts that liked one Instagram post using authenticated, read-only Instagram `/api/graphql` doc_id requests. It requires cookies containing `sessionid`; `csrftoken`, LSD, `fb_dtsg`, and `jazoest` are sent when available.
+Lists accounts that liked one Instagram post using authenticated, read-only Instagram `/api/graphql` doc_id requests. It requires cookies containing `sessionid`. Gram sends `csrftoken`, LSD, `fb_dtsg`, and `jazoest` when available.
 
 Useful options:
 
-- `-n, --limit <count>` from 1 to 100, default 20; caps displayed rows unless `--all` is used
-- `--all` requests the current doc_id likers response once and prints every returned liker
-- `--after <cursor>` is accepted for parser compatibility but currently unsupported because this doc_id has no verified cursor
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+- `-n, --limit <count>` from 1 to 100, default 20. Caps displayed rows unless `--all` is used.
+- `--all` requests the current doc_id likers response once and prints every returned liker.
+- `--after <cursor>` is accepted for parser compatibility but currently unsupported because this doc_id has no verified cursor.
+- Common cookie options
 
-The positional post reference can be a canonical Instagram `/p/`, `/reel/`, or `/tv/` URL, a path such as `/reel/<shortcode>/`, or a bare shortcode. Long share-style tokens inside supported Instagram post URLs are normalized to the canonical shortcode prefix; bare long tokens are rejected before any network request. Gram resolves the shortcode to the numeric media PK locally and sends that PK as `variables: { "id": "<media_pk>" }` with doc_id `24452425501069647`.
+The post reference can be a canonical Instagram `/p/`, `/reel/`, or `/tv/` URL, a path such as `/reel/<shortcode>/`, or a bare shortcode. Long share-style tokens inside supported Instagram post URLs are normalized to the canonical shortcode prefix. Bare long tokens are rejected before any network request.
+
+Gram resolves the shortcode to the numeric media PK locally and sends that PK as `variables: { "id": "<media_pk>" }` with doc_id `24452425501069647`.
 
 Output includes only safe liker identity fields: username, display/full name, user ID, and private or verified markers. It does not print the post URL, shortcode, media PK, raw cookies, tokens, profile image URLs, raw response JSON, email, phone number, or private-web payloads.
 
@@ -266,11 +264,11 @@ Useful options:
 - `--full-captions`
 - `--media-links`
 - `--verbose`
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+- Common cookie options
 
 ### `gram post`
 
-Shows safe fields for one Instagram post or reel. It accepts a raw shortcode or an Instagram URL with `/p/`, `/reel/`, `/reels/`, or `/tv/`; query strings and hashes are ignored. By default it hides raw media IDs and media CDN URLs.
+Shows safe fields for one Instagram post or reel. It accepts a raw shortcode or an Instagram URL with `/p/`, `/reel/`, `/reels/`, or `/tv/`. Query strings and hashes are ignored. By default it hides raw media IDs and media CDN URLs.
 
 Useful options:
 
@@ -278,11 +276,13 @@ Useful options:
 - `--full-caption`
 - `--media-links`
 - `--verbose`
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+- Common cookie options
 
 ### `gram comments`
 
-Lists safe fields from an Instagram media comments page using read-only comments requests. The target can be a numeric media ID, a bare shortcode, or an Instagram `/p/`, `/reel/`, or `/tv/` URL. Shortcodes and post URLs resolve locally before fetching comments. If another page is available, Gram prints a follow-up `gram comments <media-id> --min-id ...` or `--max-id ...` command. With `--all`, Gram keeps following headload and tail cursors until comments are exhausted and ignores `--limit` as the stop condition.
+Lists safe fields from an Instagram media comments page using read-only comments requests. The target can be a numeric media ID, a bare shortcode, or an Instagram `/p/`, `/reel/`, or `/tv/` URL. Shortcodes and post URLs resolve locally before fetching comments.
+
+If another page is available, Gram prints a follow-up `gram comments <media-id> --min-id ...` or `--max-id ...` command. With `--all`, Gram keeps following headload and tail cursors until comments are exhausted and ignores `--limit` as the stop condition.
 
 Useful options:
 
@@ -291,11 +291,13 @@ Useful options:
 - `--page-size <count>` from 1 to 100, default 12, or 50 with `--all`
 - `--min-id <cursor>`
 - `--max-id <cursor>`
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+- Common cookie options
 
 ### `gram replies`
 
-Lists safe fields from a media comment's replies using read-only child comments requests. The target can be a numeric media ID, a bare shortcode, or an Instagram `/p/`, `/reel/`, or `/tv/` URL. The second argument is the parent comment ID. Shortcodes and post URLs resolve locally before fetching replies. If another page is available, Gram prints a follow-up `gram replies <media-id> <comment-id> --min-id ...` command. With `--all`, Gram keeps following head child cursors until replies are exhausted and ignores `--limit` as the stop condition.
+Lists safe fields from a media comment's replies using read-only child comments requests. The target can be a numeric media ID, a bare shortcode, or an Instagram `/p/`, `/reel/`, or `/tv/` URL. The second argument is the parent comment ID. Shortcodes and post URLs resolve locally before fetching replies.
+
+If another page is available, Gram prints a follow-up `gram replies <media-id> <comment-id> --min-id ...` command. With `--all`, Gram keeps following head child cursors until replies are exhausted and ignores `--limit` as the stop condition.
 
 Useful options:
 
@@ -303,18 +305,13 @@ Useful options:
 - `--all`
 - `--page-size <count>` from 1 to 100, default 12, or 50 with `--all`
 - `--min-id <cursor>`
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+- Common cookie options
 
 ### `gram note`
 
-Shows the current Instagram Note. This command is read-only and uses `ds_user_id` from cookies as the target user id. Mutation options such as `--dry-run`, `--actor-id`, `--doc-id`, `--lsd`, `--fb-dtsg`, `--jazoest`, and `--resolve-web-tokens` are for `gram note set` only.
+Shows the current Instagram Note. This command is read-only and uses `ds_user_id` from cookies as the target user ID. Mutation options such as `--dry-run`, `--actor-id`, `--doc-id`, `--lsd`, `--fb-dtsg`, `--jazoest`, and `--resolve-web-tokens` are for `gram note set` only.
 
-Useful options:
-
-- `--browser <chrome|arc|brave|safari|firefox>`
-- `--profile <name>`
-- `--cookie-header <header>`
-- `--user-agent <ua>`
+Useful options: common cookie options.
 
 Output includes only the note text and created timestamp/date when present. If no Note is present, Gram prints `No current Instagram Note found.` It never prints raw cookies, tokens, raw JSON, profile image URLs, or unrelated payload fields.
 
@@ -345,15 +342,13 @@ Updates the logged-in profile biography. This is a mutating command and requires
 Useful options:
 
 - `--yes`
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+- Common cookie options
 
 ### `gram blocked list`
 
 Lists blocked accounts for the logged-in user. This command is read-only, but it still makes authenticated private-web requests and requires cookies containing `sessionid` and `csrftoken`.
 
-Useful options:
-
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+Useful options: common cookie options.
 
 ### `gram blocked block` and `gram blocked unblock`
 
@@ -362,7 +357,7 @@ Blocks or unblocks an Instagram user ID or handle. These are mutating commands a
 Useful options:
 
 - `--yes`
-- Common cookie options such as `--browser`, `--profile`, `--cookie-header`, and `--user-agent`
+- Common cookie options
 
 ## Cookies and config
 
@@ -395,7 +390,7 @@ Cookie source precedence is:
 4. Saved user config
 5. An error asking you to pass cookies, choose a browser source, or run `gram setup`
 
-## Development and validation
+## Development
 
 Useful local checks:
 
@@ -411,6 +406,19 @@ node dist/index.js note set "hello" --cookie-header "csrftoken=fake-csrf; ds_use
 ```
 
 Do not validate `gram note set` without `--dry-run` unless you intend to update the live Instagram Note. Do not live-validate `profile bio set`, `blocked block`, or `blocked unblock` unless you intend to mutate the logged-in account. Avoid casual live validation of `blocked list`, `likers`, `comments`, or `replies`; they are read-only, but they still use authenticated private-web requests and produce account data.
+
+## Publishing
+
+`@luisurrutia/gram` is published from `.github/workflows/publish-npm.yml` with npm Trusted Publishing. Configure the package on npmjs.com with these Trusted Publisher fields:
+
+- Publisher: GitHub Actions
+- Organization/user: `LuisUrrutia`
+- Repository: `gram`
+- Workflow filename: `publish-npm.yml`
+- Environment name: leave empty unless the workflow gains a matching GitHub environment
+- Allowed action: `npm publish`
+
+The workflow publishes with GitHub OIDC, so it does not need an `NPM_TOKEN` secret. Create a GitHub release whose tag matches `package.json` as `vX.Y.Z`. The release workflow validates, packs, and publishes that exact tag.
 
 ## Technical docs
 
