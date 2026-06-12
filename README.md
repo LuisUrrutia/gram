@@ -392,7 +392,7 @@ Cookie source precedence is:
 
 ## Development
 
-Useful local checks:
+Run these checks before handing off changes:
 
 ```sh
 pnpm run format:check
@@ -405,20 +405,7 @@ node dist/index.js help likers
 node dist/index.js note set "hello" --cookie-header "csrftoken=fake-csrf; ds_user_id=12345; sessionid=fake-session" --lsd fake-lsd --dry-run
 ```
 
-Do not validate `gram note set` without `--dry-run` unless you intend to update the live Instagram Note. Do not live-validate `profile bio set`, `blocked block`, or `blocked unblock` unless you intend to mutate the logged-in account. Avoid casual live validation of `blocked list`, `likers`, `comments`, or `replies`; they are read-only, but they still use authenticated private-web requests and produce account data.
-
-## Publishing
-
-`@luisurrutia/gram` is published from `.github/workflows/publish-npm.yml` with npm Trusted Publishing. Configure the package on npmjs.com with these Trusted Publisher fields:
-
-- Publisher: GitHub Actions
-- Organization/user: `LuisUrrutia`
-- Repository: `gram`
-- Workflow filename: `publish-npm.yml`
-- Environment name: leave empty unless the workflow gains a matching GitHub environment
-- Allowed action: `npm publish`
-
-The workflow publishes with GitHub OIDC, so it does not need an `NPM_TOKEN` secret. Create a GitHub release whose tag matches `package.json` as `vX.Y.Z`. The release workflow validates, packs, and publishes that exact tag.
+The last command is a dry run with fake credentials. Do not validate `gram note set` without `--dry-run` unless you intend to update the live Instagram Note. Do not live-validate `profile bio set`, `blocked block`, or `blocked unblock` unless you intend to mutate the logged-in account. Avoid casual live validation of `blocked list`, `likers`, `comments`, or `replies`; they are read-only, but they still use authenticated private-web requests and produce account data.
 
 ## Technical docs
 
