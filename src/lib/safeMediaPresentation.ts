@@ -1,6 +1,18 @@
 const SAFE_MEDIA_CAPTION_PREVIEW_LENGTH = 280;
 const SAFE_MEDIA_WRAP_WIDTH = 88;
 
+const SAFE_MEDIA_TYPE_LABELS = new Map<number | string, string>([
+  [1, "image"],
+  [2, "video"],
+  [8, "carousel"],
+  ["GraphImage", "image"],
+  ["XDTGraphImage", "image"],
+  ["GraphVideo", "video"],
+  ["XDTGraphVideo", "video"],
+  ["GraphSidecar", "carousel"],
+  ["XDTGraphSidecar", "carousel"],
+]);
+
 export type SafeMediaAuthor = {
   username: string;
   fullName?: string;
@@ -136,6 +148,32 @@ export function formatSafeMediaTimestamp(
   return `${year}-${month}-${day} ${hour}:${minute} UTC`;
 }
 
+export function formatSafeMediaType(
+  mediaType: number | string | undefined,
+): string | undefined {
+  if (mediaType === undefined) {
+    return undefined;
+  }
+
+  const knownLabel = SAFE_MEDIA_TYPE_LABELS.get(mediaType);
+  if (knownLabel !== undefined) {
+    return knownLabel;
+  }
+
+  if (typeof mediaType === "number") {
+    return `media type ${mediaType}`;
+  }
+
+  const normalized = mediaType.trim();
+  if (normalized.length === 0) {
+    return undefined;
+  }
+
+  return (
+    SAFE_MEDIA_TYPE_LABELS.get(normalized) ?? humanizeGraphMediaType(normalized)
+  );
+}
+
 export function formatWrappedSafeMediaField(
   prefix: string,
   value: string,
@@ -152,6 +190,19 @@ function formatSafeMediaLinkLabel(link: SafeMediaLink): string {
   return link.carouselIndex === undefined
     ? `media ${link.kind}`
     : `carousel ${link.carouselIndex} ${link.kind}`;
+}
+
+function humanizeGraphMediaType(value: string): string {
+  const withoutPrivateWebPrefix = value
+    .replace(/^XDTGraph/, "")
+    .replace(/^Graph/, "");
+  const words = withoutPrivateWebPrefix
+    .replace(/[_-]+/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .trim()
+    .toLowerCase();
+
+  return words.length === 0 ? value : words;
 }
 
 function normalizeSafeMediaText(value: string): string {

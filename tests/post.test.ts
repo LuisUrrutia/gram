@@ -212,6 +212,23 @@ describe("post parsing, fetching, and formatting", () => {
     ]);
   });
 
+  it("formats private-web media type names as human labels", () => {
+    const cases: Array<{ mediaType: number | string; label: string }> = [
+      { mediaType: "XDTGraphSidecar", label: "carousel" },
+      { mediaType: "GraphSidecar", label: "carousel" },
+      { mediaType: "XDTGraphImage", label: "image" },
+      { mediaType: "GraphVideo", label: "video" },
+      { mediaType: 8, label: "carousel" },
+    ];
+
+    for (const [index, { mediaType, label }] of cases.entries()) {
+      const output = formatPost({ code: `TYPE${index}`, mediaType });
+
+      expect(output).toContain(`   ${label}`);
+      expect(output).not.toContain(String(mediaType));
+    }
+  });
+
   it("prints media links and raw ids only with explicit flags", () => {
     const post = parsePostResponse(apiPostResponse());
     const mediaOutput = formatPost(post, { mediaLinks: true, verbose: true });

@@ -12,6 +12,7 @@ import {
   formatSafeMediaLinks,
   formatSafeMediaMetrics,
   formatSafeMediaTimestamp,
+  formatSafeMediaType,
   formatWrappedSafeMediaField,
   isSafeMediaRecord as isRecord,
   readSafeMediaEdgeCount as readEdgeCount,
@@ -370,18 +371,12 @@ function formatPostLink(post: PostItem): string {
 
 function formatPostMetadata(post: PostItem): string {
   return [
-    post.productType ?? formatPostMediaType(post.mediaType),
+    post.productType ?? formatSafeMediaType(post.mediaType),
     formatSafeMediaMetrics(post),
     formatSafeMediaTimestamp(post.takenAt),
   ]
     .filter((entry): entry is string => entry !== undefined && entry.length > 0)
     .join(" | ");
-}
-
-function formatPostMediaType(
-  mediaType: number | string | undefined,
-): string | undefined {
-  return mediaType === undefined ? undefined : `media_type: ${mediaType}`;
 }
 
 function formatPostRawMetadata(post: PostItem): string {
