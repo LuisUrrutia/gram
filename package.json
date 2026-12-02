@@ -28,7 +28,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@steipete/sweet-cookie": "^0.3.0"
+    "@steipete/sweet-cookie": "^0.4.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.16",
